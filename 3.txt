@@ -1,0 +1,912 @@
+Independent Technical Audit — Hearth 0.1.2
+Audit scope: Source archive Hearth-source.zip
+Platform target: Windows 11
+Technology: Python, PySide6, llama.cpp, GGUF
+Correction round: 1 of 3
+
+The supplied archive is accessible. I have confirmed that it contains 46 ZIP entries, including the application source, Windows scripts, runtime and installer implementations, and automated tests.
+
+I will distinguish three things throughout this assessment:
+1. What the source code demonstrably implements.
+2. What the automated tests actually establish.
+3. What still requires execution on a real Windows 11 installation or with a real GGUF model.
+A successful Linux test run, for example, cannot establish that Windows process cleanup, directory replacement, or DLL loading works correctly.
+1. Executive summary
+
+Substantial improvement
+ Windows not validated
+
+Hearth 0.1.2 is a meaningful engineering improvement over 0.1.1. The corrections are not merely cosmetic: several are implemented in the actual execution paths.
+
+The strongest improvements are:
+- A staged virtual-environment replacement mechanism.
+- Centralized subprocess tracking and cancellation.
+- Windows Job Object support intended to prevent orphaned children.
+- SHA-256 verification of installed engine files.
+- Explicit user consent before downloading assets without published checksums.
+- Staged engine installation with validation before replacement.
+- More extensive automated tests, including simulated failures and real subprocesses.
+However, I found two important weaknesses that prevent me from treating the corrections as completely finished.
+
+Finding 1 — HIGH: Interrupted virtual-environment replacement is not fully recoverable.
+
+Recovery handles the interruption between the two directory renames, but not every interruption after the new environment has been moved into place. In particular, the previous environment can be discarded before the new environment has been validated successfully.
+
+Finding 2 — MEDIUM: Engine integrity verification trusts the manifest's list of required files without checking that the list is complete.
+
+A manifest containing only the executable can pass even if other required DLLs have been omitted from the manifest.
+
+There are also limitations in the Windows process-cleanup evidence and in the automated test coverage.
+Overall assessment
+The architecture is reasonable for this milestone. I do not see evidence justifying a broad rewrite.
+
+I would concentrate the next correction round on the two findings above and then perform focused Windows 11 validation. I would not expand the scope into GPU compatibility or Milestone 2.
+2. Overall verdict
+ACCEPT WITH CONDITIONS
+I consider Hearth 0.1.2 substantially improved and suitable for a focused finalization effort, but I would not yet declare Milestone 1 fully accepted.
+
+The conditions are:
+1. Correct the interrupted virtual-environment recovery path.
+2. Make engine manifest validation reject incomplete required-file inventories.
+3. Complete the Windows 11 validation checklist, particularly installation, replacement, shutdown and offline CPU inference.
+The absence of Windows execution evidence is not itself proof of a defect. It is an outstanding acceptance requirement.
+3. Previous audit findings and their new status
+The previous 0.1.1 audit identified four principal reliability problems: transactional repair, subprocess shutdown, engine integrity and download authenticity.
+Previous finding	0.1.2 status	Assessment
+Failed environment replacement could lose the working environment	PARTIALLY FIXED	Staging and rollback exist, but interrupted post-swap recovery has a gap.
+Background subprocesses could survive shutdown	SUBSTANTIALLY FIXED	Central tracking, cancellation and Windows Job Objects implemented.
+Engine integrity relied on file sizes	FIXED	SHA-256 verification replaces size-only checks for recorded files.
+Downloads without published checksums could be treated as verified	FIXED	Explicit consent and separate verification status are implemented.
+The additional Windows file-lock and engine replacement concerns are also substantially addressed through staged installation, but Windows execution remains unverified.
+A. Transactional environment replacement
+PARTIALLY FIXED
+
+The new implementation is substantially better than 0.1.1, but one recovery scenario remains.
+B. Background subprocess management
+SUBSTANTIALLY FIXED
+
+The centralized implementation addresses the original problems in normal operation. The remaining qualification concerns Windows-specific execution and the limitations of forced termination.
+C. Engine integrity
+FIXED, WITH A NEW COMPLETENESS ISSUE
+
+Cryptographic verification is genuinely implemented. The new manifest completeness issue is separate from the original size-only verification defect.
+D. Download checksum policy
+FIXED
+
+The application now distinguishes checksum-verified downloads from downloads for which GitHub publishes no usable SHA-256 digest.
+4. Transactional Python environment replacement
+PARTIALLY FIXED — HIGH finding remains
+Relevant source:
+- hearth/runtime.py, lines 128–233.
+- hearth/runtime.py, lines 305–371.
+- tools/bootstrap.py, lines 37–50.
+- run.bat, lines 7–13.
+What is implemented correctly
+The new Replacement class provides a genuine transactional approach.
+
+The implementation:
+1. Creates venv.new.
+2. Copies the existing environment or creates a fresh one.
+3. Installs dependencies into the staging environment.
+4. Validates the staging environment.
+5. Renames the existing environment to venv.old.
+6. Moves the new environment into venv.
+7. Validates it again.
+8. Removes the old environment only after successful completion.
+The relevant implementation is runtime.py:164–233.
+
+The exception-handling logic also attempts to restore the previous environment when activation or subsequent installation work fails.
+
+This is a substantial improvement.
+Failure scenarios
+Scenario	Assessment
+New environment creation fails	Protected
+Dependency installation fails	Protected
+Initial validation fails	Protected
+New environment rename fails	Rollback attempted
+Post-swap validation fails	Rollback attempted
+Program-file replacement fails	Environment rollback attempted
+Interruption between the two renames	Recovery implemented
+Interruption after the new environment is installed but before validation completes	Problem
+Antivirus or file-lock interference	Retry and error handling exist; Windows unverified
+HIGH finding: recovery can discard the last working environment
+File: hearth/runtime.py
+
+Lines: 153–161, 174–177, 197–231.
+
+The problem is in the interaction between recover_environment() and Replacement.__enter__().
+
+Consider this sequence:
+1. The original environment is renamed to venv.old.
+2. The new environment is renamed to venv.
+3. The application or computer crashes before post-swap validation completes.
+4. Both venv and venv.old now exist.
+On restart:
+
+recover_environment() only restores venv.old if venv does not exist.
+
+Consequently, it leaves both directories untouched.
+
+The next replacement operation then executes:
+shutil.rmtree(self.folder, ignore_errors=True)
+_discard(_sibling("old"))
+
+
+This can delete the previous working environment without first establishing that the current environment is healthy.
+
+The result is that an interrupted replacement can lose its rollback copy.
+
+There is an important distinction here:
+- A crash between the two renames is handled.
+- A crash after the second rename but before successful validation is not handled equivalently.
+The existing test test_interrupted_swap_is_recovered at tests/test_runtime.py:138–143 only simulates the first scenario.
+
+It does not test the second.
+Must fix before final acceptance
+Additional observations
+The implementation handles Windows rename failures with five retries at 500 ms intervals (runtime.py:133–143).
+
+That is a sensible mitigation for transient antivirus interference.
+
+However, a persistent lock can still prevent rollback. The code correctly retains venv.old when restoration fails, but it cannot guarantee immediate application availability in that situation.
+
+This is an acceptable limitation provided recovery does not subsequently destroy that backup.
+Recommendation
+Introduce an explicit recovery decision based on the health of both environments.
+
+Do not delete venv.old merely because venv exists.
+
+The previous environment should remain available until the new environment has passed validation and the installation transaction has been committed.
+
+Add tests for:
+- Crash immediately after the second rename.
+- Restart with both directories present.
+- New environment failing validation after restart.
+- Failure to rename the new environment back.
+- Failure to restore the old environment due to a simulated lock.
+No broad redesign is necessary.
+5. Subprocess management and shutdown
+SUBSTANTIALLY FIXED
+Relevant source:
+- hearth/process.py
+- hearth/installer.py
+- hearth/engine.py
+- hearth/ui/workers.py
+- hearth/ui/main_window.py
+Centralized process management
+hearth/process.py:25–31 implements a common process-spawning function.
+
+Every process started through this helper is registered in _live.
+
+The shutdown implementation includes:
+- Tracking active child processes.
+- Termination requests.
+- Five-second escalation to killing.
+- Confirmation that the process has exited.
+- Removal of terminated processes from the registry.
+- A final stop_all() operation.
+The important implementation is process.py:34–67.
+
+process.py:70–104 also provides cancellation-aware command execution.
+
+The worker does not finish its normal subprocess operation until the child has been stopped and the output reader has been joined.
+Windows Job Object implementation
+process.py:107–138 implements Windows Job Object integration.
+
+The intended configuration is:
+
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE.
+
+This is important because normal Python cleanup cannot be guaranteed if Hearth itself is forcibly terminated.
+
+The implementation attempts to assign spawned processes to a job object and logs a warning if assignment fails.
+
+The Windows API structures and calls are present in the source.
+
+However, I cannot establish that the implementation works on Windows 11 from Linux inspection alone.
+
+In particular, Job Object assignment can fail in environments with restrictive existing job-object configurations. The implementation currently logs this condition rather than treating it as a fatal failure.
+Engine process management
+hearth/engine.py:149–157 starts llama-server through the centralized helper.
+
+engine.py:215–222 uses the common termination mechanism when unloading the engine.
+
+The model-loading loop also handles cancellation and timeout conditions.
+Application shutdown
+main_window.py:472–512 implements a coordinated shutdown.
+
+The sequence is:
+1. Stop UI timers.
+2. Disable the interface.
+3. Cancel all background tasks.
+4. Wait for workers to finish.
+5. Stop the engine.
+6. Run final child-process cleanup.
+7. Close storage and logging.
+There is also a 25-second forced-shutdown path.
+
+This is a reasonable improvement over the previous implementation.
+Remaining qualification: forced termination
+At main_window.py:507–512, the last-resort path calls process.stop_all() and then os._exit(1).
+
+This is an understandable safety measure because forcibly destroying a running Qt thread can crash the application.
+
+However, the process cleanup result is not used to prevent os._exit().
+
+If Windows refuses to terminate a child, Hearth can still exit with that child alive unless the Job Object successfully handles it.
+
+The Windows Job Object is therefore an important part of the protection, not merely an optional enhancement.
+
+Classification: MEDIUM — Windows validation required.
+Test assessment
+The process tests use real subprocesses rather than exclusively mocked objects.
+
+tests/test_process.py includes:
+- Real command execution.
+- Cancellation.
+- Forced termination of a stubborn POSIX child.
+- Timeout handling.
+- Final process cleanup.
+- Worker completion after child termination.
+The shutdown smoke test defines 12 scenarios in tests/smoke_shutdown.py:15–17.
+
+These cover engine downloads, engine verification, model loading, GPU device listing, generation, engine stopping and an intentionally stuck worker.
+
+This is good test design.
+
+One important limitation: the shutdown smoke test explicitly documents itself as Linux-only. Its results cannot validate Windows Job Object behaviour.
+
+Conclusion: The original subprocess management defect is substantially resolved in the implementation. I would not require further architectural changes, but Windows-specific shutdown testing remains necessary.
+6. Engine integrity and checksum verification
+ORIGINAL DEFECT FIXED
+Relevant source: hearth/installer.py
+SHA-256 implementation
+The implementation records hashes using:
+- hashlib.sha256()
+- One-megabyte file-reading chunks.
+- A manifest stored as hearth-engine.json.
+Relevant locations:
+- installer.py:153–160: hash calculation.
+- installer.py:163–165: required-file inventory.
+- installer.py:187–208: integrity comparison.
+- installer.py:211–224: installed-engine verification.
+The required-file inventory includes:
+- The llama-server executable.
+- Files with DLL extensions.
+- Shared libraries matching the additional library patterns.
+This is a significant improvement over file-size checking.
+Same-size corruption
+The tests explicitly modify engine files without changing their size.
+
+tests/test_installer.py:61–68 verifies that this corruption is detected.
+
+This directly addresses the original weakness.
+Missing files
+tests/test_installer.py:71–77 removes a recorded library and modifies another.
+
+The verifier correctly reports both conditions.
+Verification before model loading
+engine.py:122–134 verifies installed engines before starting a model when the selected executable belongs to Hearth's managed engine directory.
+
+This is an appropriate enforcement point.
+Incomplete manifest problem
+MEDIUM finding
+File: hearth/installer.py
+
+Lines: 163–165 and 187–208.
+
+The verifier checks whether the manifest contains a dictionary called required and whether that dictionary lists the executable.
+
+It then hashes the files listed in that dictionary.
+
+What it does not do is compare that list against the actual required-file inventory.
+
+For example, suppose the directory contains:
+llama-server.exe
+ggml.dll
+ggml-base.dll
+hearth-engine.json
+
+
+But the manifest contains hashes only for:
+llama-server.exe
+
+
+The current verifier can report success even though the two DLLs have not been verified.
+
+The test suite verifies missing and corrupted files that are already recorded in the manifest. It does not test an incomplete but otherwise valid manifest.
+
+This matters because the stated integrity guarantee is that the executable and its required DLLs are all covered.
+
+Required correction: Validate that the manifest's required-file inventory matches the actual inventory before accepting the engine as healthy.
+
+This is a focused correction, not a reason to replace the hashing architecture.
+Manifest trust
+The manifest is a local integrity record, not a digitally signed release manifest.
+
+Consequently, its hashes establish consistency with the recorded installation state, not authenticity against an attacker who can modify both the engine and its manifest.
+
+The README correctly avoids presenting installed-file hash matching as proof that an originally unverified download was trustworthy.
+
+I consider this distinction appropriate for the current milestone.
+Failed engine updates
+The engine update process uses staging directories:
+- cpu.new
+- cpu.old
+The new engine is downloaded, extracted, hashed, executed with --version, and checked before replacement.
+
+Relevant source: installer.py:305–361.
+
+The existing engine is retained until the replacement operation.
+
+The rollback logic in installer.py:282–303 is also sensible.
+
+If the staging rename fails, restoration of the previous directory is attempted.
+
+This is a genuine improvement.
+7. Download checksum policy
+FIXED
+Relevant source: hearth/installer.py:46–57, 122–150, 305–355.
+
+The implementation checks the GitHub release API's digest field.
+
+A valid digest must match the expected SHA-256 format.
+
+The downloaded bytes are hashed and compared against the published digest.
+
+If the digest is missing or unusable, the installer raises Unverified.
+
+This happens before downloading the asset.
+
+The application then asks the user whether to proceed.
+
+Relevant UI implementation:
+
+hearth/ui/main_window.py:295–305 and 314–319.
+
+The warning is clear:
+- The checksum is unavailable.
+- The download cannot be cryptographically verified.
+- Hearth can check the expected size but not the released contents.
+- The default answer is No.
+The installation manifest records:
+- Actual downloaded SHA-256.
+- Whether the published checksum was verified.
+- The checksum source.
+This is correctly distinguished from installed-file integrity.
+Potential reporting ambiguity
+An unverified download still receives a locally calculated SHA-256 hash.
+
+That is acceptable, provided it is not described as a verified release checksum.
+
+The implementation correctly keeps these concepts separate.
+
+No correction required.
+8. Archive extraction safeguards
+SUBSTANTIALLY IMPLEMENTED
+Relevant source: hearth/installer.py:38–42, 91–120, 122–150.
+
+I verified the following protections.
+Protection	Implementation	Assessment
+Maximum compressed archive size	2 GB per asset	Implemented
+Maximum extracted file count	2,000 files	Implemented
+Maximum total unpacked size	6 GB	Implemented
+Available disk-space check	shutil.disk_usage()	Implemented
+Path traversal prevention	Resolved-path containment	Implemented
+Cancellation during extraction	Checks between chunks	Implemented
+Old engine preservation	Staging and swap	Implemented
+Path traversal
+At installer.py:106–108, every archive member is checked before extraction begins.
+
+The resolved destination must remain inside the extraction root.
+
+This is the correct general approach for preventing ZIP path traversal.
+
+Extraction also creates files individually rather than blindly using ZipFile.extractall().
+
+That gives the application an opportunity to enforce cancellation and size limits while writing.
+Disk-space protection
+The implementation checks available space before extracting each archive.
+
+The shared unpacked-byte budget is maintained across multiple archives belonging to one engine installation.
+
+This is sensible.
+Additional observations
+I did not find an obvious path traversal bypass in the extraction implementation.
+
+There are still limitations:
+- Disk-space checks cannot guarantee that space will remain available throughout extraction.
+- File-system errors can still interrupt extraction.
+- Antivirus interference can prevent cleanup of temporary files.
+- Duplicate archive paths can cause extraction errors.
+These are normal operational failure conditions, and the staging design protects the existing engine against them.
+
+Conclusion: No additional correction is necessary for Milestone 1.
+9. Automated test assessment
+TEST SUITE NOT EXECUTABLE IN THIS AUDIT ENVIRONMENT
+What I verified
+The archive contains:
+Test file	Purpose
+tests/test_core.py	Core application behaviour
+tests/test_runtime.py	Environment creation, repair and replacement
+tests/test_process.py	Subprocess management
+tests/test_installer.py	Engine installation and integrity
+tests/smoke_install.py	End-to-end installation and repair
+tests/smoke_shutdown.py	Shutdown scenarios
+tests/smoke_gui.py	GUI and real inference
+tests/fakes.py	Local stand-ins for GitHub and llama-server
+There are 43 directly defined pytest test functions, with parametrized tests expanding the number of individual cases.
+
+The 12 shutdown scenarios are defined separately in the shutdown smoke-test script.
+
+The installation smoke test contains additional end-to-end checks.
+Tests using real processes and files
+Several tests are particularly valuable.
+
+Process tests
+
+tests/test_process.py launches actual subprocesses and verifies termination.
+
+Installer tests
+
+tests/test_installer.py uses a local HTTP server to exercise the actual download and extraction implementation.
+
+The fake server is not simply a mocked installer response: real HTTP requests, file writes, ZIP extraction and process execution occur.
+
+Runtime tests
+
+tests/test_runtime.py performs real directory creation, copying and renaming.
+
+However, its environment creation, pip installation and validation are mocked.
+
+This distinction is explicitly documented in the test file.
+
+Installation smoke test
+
+tests/smoke_install.py exercises a much more realistic installation flow, including actual dependency installation, application startup, offline operation and repair.
+
+It requires a real engine and model.
+
+GUI smoke test
+
+tests/smoke_gui.py exercises a real Qt window and llama-server, including generation, cancellation and conversation persistence.
+Important missing test
+The most significant missing test is the interrupted environment replacement scenario described earlier.
+
+The existing interrupted-swap test simulates:
+venv → venv.old
+
+
+It does not simulate:
+venv → venv.old
+venv.new → venv
+
+
+followed by a crash before successful validation.
+
+The test suite therefore does not cover the precise recovery weakness I identified.
+
+The engine test suite also lacks a test for a manifest that lists the executable but omits an existing DLL.
+Actual execution
+I attempted to execute:
+python -m pytest -q
+
+
+Execution blocked
+Test collection failed because PySide6 is not installed in the audit environment:
+ModuleNotFoundError: No module named 'PySide6'
+
+
+I did not claim that the 56 tests passed.
+
+I also independently ran Python bytecode compilation:
+python -m compileall -q .
+
+
+Passed
+The ZIP integrity check also passed: no corrupt archive member was reported.
+Assessment of Claude's reported results
+Reported result	Independent assessment
+56 automated tests passed	Plausible from the parametrized suite, but not independently reproduced
+12/12 shutdown scenarios	12 scenarios exist; execution not reproduced
+20 installation checks	End-to-end checks exist; execution not reproduced
+GUI smoke test passed	Test exists; execution not reproduced
+Two deliberate static warnings	Cannot independently establish from the supplied source alone
+The archive does not contain a separate test-results report establishing those executions.
+
+Conclusion: The test design is substantially better than the previous version. I would retain the suite, add the two missing regression tests and avoid creating a much larger testing framework.
+10. Windows 11 compatibility
+NOT VERIFIED ON WINDOWS
+This is the most important remaining validation area.
+
+The source contains meaningful Windows-specific implementation rather than merely assuming that Linux behaviour will transfer.
+Installation scripts
+setup.bat, run.bat and repair.bat are straightforward.
+
+They:
+- Use the Windows Python launcher.
+- Require Python 3.11 or newer.
+- Install into a permanent user-data directory.
+- Separate normal startup from installation and repair.
+- Provide error messages when Python or the runtime is missing.
+I did not identify an obvious batch-file syntax error from inspection.
+Permanent paths
+hearth/paths.py:7–22 uses:
+%LOCALAPPDATA%\Hearth
+
+
+on Windows.
+
+The directory layout is sensible:
+Hearth/
+    app/
+    runtime/
+        venv/
+    engines/
+    models/
+    logs/
+    hearth.db
+
+
+This avoids depending on the original ZIP extraction location.
+Windows-specific process behaviour
+hearth/process.py:14–16 configures subprocesses not to create unnecessary console windows.
+
+process.py:107–138 contains the Windows Job Object implementation.
+
+The implementation is plausible, but actual API behaviour and assignment success remain unverified.
+Windows filesystem replacement
+The application uses directory renaming for transactional replacement.
+
+This is preferable to modifying the existing environment in place.
+
+However, Windows file locks and antivirus interference can prevent rename or deletion operations.
+
+The code handles several of these situations, but the recovery defect in section 4 must be corrected independently of platform testing.
+Desktop shortcuts
+runtime.py:280–297 creates shortcuts using PowerShell and the Windows Script Host COM interface.
+
+The target is the installed virtual environment's pythonw.exe, and the working directory is the permanent application directory.
+
+This is a reasonable implementation.
+
+It remains untested on Windows.
+Important testing distinction
+Verified from source:
+- Windows executable naming.
+- Windows directory paths.
+- Windows shortcut creation logic.
+- Windows subprocess creation flags.
+- Windows Job Object API calls.
+- Windows-specific installation scripts.
+Not verified through execution:
+- Actual Windows 11 installation.
+- Windows directory replacement under file locks.
+- Job Object assignment and forced application termination.
+- DLL loading and engine startup.
+- Desktop shortcut operation.
+- Windows repair after interrupted installation.
+The README itself acknowledges this at lines 104–132.
+
+That disclosure is appropriate.
+
+Recommendation: Do not treat Windows compatibility as established until the README's Windows validation checklist has been executed.
+11. CPU inference and llama.cpp
+SOURCE IMPLEMENTATION LOOKS CORRECT
+CPU inference is correctly prioritized in the implementation.
+Default backend
+main_window.py:113 selects CPU when no saved backend selection exists.
+Explicit CPU configuration
+engine.py:63–73 constructs the llama-server arguments.
+
+For CPU mode it explicitly includes:
+--device none
+--gpu-layers 0
+
+
+This is important.
+
+It means the application does not merely hope that llama.cpp will avoid GPU offloading.
+
+It explicitly requests CPU-only execution.
+GPU independence
+The CPU path does not call the GPU device-listing function.
+
+At engine.py:135, device detection is only performed for non-CPU backends.
+
+This means GPU detection cannot independently prevent CPU model loading.
+
+The monitor's optional GPU information is also separate from the inference startup path.
+Engine version
+installer.py:27 defines the pinned release:
+PINNED = "b13865"
+
+
+The installer requests that specific release rather than silently selecting an arbitrary newer version.
+
+The version is reflected in the installation manifest and Settings interface.
+CPU engine selection
+engine.py:36–48 searches for the requested engine.
+
+For CPU, it prefers the dedicated CPU engine.
+
+It can also fall back to installed GPU builds using CPU-only arguments.
+
+For the intended configuration, installing the dedicated CPU build is the appropriate approach.
+Hardware target
+For the specified i7-8700 and 24 GB RAM configuration:
+- CPU inference is the intended default.
+- The thread setting can be configured.
+- Context size is adjustable.
+- GPU layers are ignored in CPU mode.
+The implementation does not require CUDA or Vulkan to be detected for the normal dedicated CPU-engine path.
+Critical distinction: real language generation
+NOT VERIFIED
+I have inspected the actual inference implementation.
+
+hearth/chat.py sends streaming chat-completion requests to the local llama-server.
+
+It processes generated text, reasoning content, usage statistics and cancellation.
+
+engine.py starts the server and waits for its health endpoint.
+
+This is a coherent implementation.
+
+However, meaningful generation using a real instruction-tuned GGUF model has not been established by this audit.
+
+The real inference smoke tests exist, but I could not execute them.
+
+Therefore:
+- CPU backend selection: verified in source.
+- Explicit GPU-offloading disablement: verified in source.
+- CPU inference architecture: verified in source.
+- Actual model loading: not independently verified.
+- Useful instruction-following generation: not independently verified.
+I would not confuse a successfully started llama-server with proof of useful AI behaviour.
+
+No GPU investigation is necessary for this milestone.
+12. Persistent installation and model management
+IMPLEMENTATION LOOKS SOUND
+Permanent installation
+The application installs under:
+%LOCALAPPDATA%\Hearth
+
+
+The source files are copied into the permanent app directory.
+
+The Python environment is stored separately.
+
+Models, engines, logs and the SQLite database are also separate from the application source.
+Dependency reuse
+runtime.py:305–339 checks the installation record and requirements hash.
+
+When the requirements have not changed and the environment is healthy, the application reuses the existing environment.
+
+It does not reinstall dependencies on every launch.
+Engine reuse
+Normal startup does not download llama.cpp.
+
+Engine installation is initiated explicitly through Settings.
+
+The engine is also stored independently of the application source.
+Offline operation
+The startup script does not require an internet connection.
+
+Once the application environment, engine and model are installed, the architecture supports local operation.
+
+The installation smoke test explicitly includes an offline launch and chat scenario.
+
+Actual offline execution was not reproduced here.
+Repair and user-data preservation
+The repair implementation operates on a replacement environment.
+
+It does not intentionally remove:
+- Conversations.
+- Application settings.
+- Models.
+- Installed engines.
+The storage implementation also keeps model files separate from the database records.
+External GGUF files
+SUPPORTED IN SOURCE
+I specifically checked this because model downloading and model registration are different capabilities.
+
+The model browser uses:
+
+main_window.py:176–180
+
+It opens a file-selection dialog for GGUF files.
+
+main_window.py:164–174 reads the selected file's metadata and registers its original path in storage.
+
+storage.py:59–72 stores and removes model registrations without copying or deleting the underlying model.
+
+This means users can register existing GGUF files elsewhere on their computers.
+
+The README's statement that models outside the managed models directory can be used is supported by the source.
+
+No correction required.
+13. Regressions and general code quality
+I reviewed the main application paths for regressions rather than treating the reliability work as an isolated subsystem.
+Startup
+The startup process is reasonably separated into:
+- Runtime setup.
+- Application initialization.
+- Persistent storage.
+- Engine verification.
+- GUI initialization.
+I did not find a clear new startup regression.
+Chat and streaming
+hearth/chat.py implements streaming through the local HTTP interface.
+
+The implementation handles:
+- Streaming text.
+- Reasoning content.
+- Completion statistics.
+- Error responses.
+- Cancellation.
+Stop generation
+Generation.stop() signals cancellation and attempts to shut down the underlying socket.
+
+This is a sensible mechanism for interrupting a blocked streaming request.
+Conversation persistence
+hearth/storage.py uses SQLite with WAL mode and foreign-key enforcement.
+
+Conversation messages, attachments, model settings and generation statistics are persisted.
+Model loading and unloading
+The UI uses tracked worker tasks for loading and unloading.
+
+Model loading checks the selected engine and model file before starting.
+
+I did not identify an obvious regression in the normal flow.
+Attachments
+Text and code attachments are supported.
+
+The implementation imposes a 400 KB limit and rejects known unsupported document and image formats.
+
+This is consistent with the declared Milestone 1 scope.
+Logging
+The logging implementation is designed to avoid recording prompt contents and attached file contents.
+
+The GUI smoke test explicitly checks that a secret phrase and sample source code do not appear in the application log.
+
+That is a useful regression test.
+Font-size settings
+Font-size controls are present and persisted.
+
+The stylesheet is updated through the settings interface.
+Model configuration
+Settings are stored per model, and conversation configurations are persisted.
+
+CPU threads, context size, GPU layers, temperature and maximum output length are configurable.
+General code quality
+The source is reasonably organized.
+
+The application separates:
+- Runtime management.
+- Engine installation.
+- Engine execution.
+- Process management.
+- Persistence.
+- UI and background workers.
+There is some coupling between engine and installer modules, but it is handled explicitly and does not justify a redesign.
+
+I do not recommend a broad architectural rewrite.
+14. Remaining issues ranked by severity
+The following is the consolidated list. I have intentionally avoided turning every untested behaviour into a defect.
+Priority	Finding	Required before acceptance?
+HIGH	Interrupted environment replacement can discard the previous working environment	Yes
+MEDIUM	Engine manifest completeness is not validated	Yes, focused correction
+MEDIUM	Windows Job Object and shutdown behaviour not executed on Windows	Windows validation required
+MEDIUM	Real instruction-tuned GGUF CPU inference not independently demonstrated	Final milestone validation
+LOW	Local engine manifest is not cryptographically authenticated	No, current scope
+LOW	Persistent antivirus locks can still prevent replacement or cleanup	No, provided recovery remains safe
+What I would not fix now
+I would not spend correction-round capacity on:
+- Replacing the process-management architecture.
+- Introducing a more elaborate installer framework.
+- Supporting additional GPU backends.
+- Implementing PDF or image attachments.
+- Adding automatic engine updates.
+- Reworking SQLite storage.
+- Expanding the application into project management.
+- Adding additional infrastructure for future milestones.
+None of these is necessary to resolve the actual acceptance issues identified here.
+15. Recommended next actions
+Correction round 2 of 3
+I recommend giving Claude a deliberately narrow assignment.
+
+Task 1 — Environment recovery
+
+Correct the interrupted post-swap recovery problem.
+
+Require tests for:
+- Both venv and venv.old existing after interruption.
+- The new environment failing validation after restart.
+- The previous environment remaining recoverable.
+- File-lock failures during rollback.
+Task 2 — Engine manifest completeness
+
+Require validation that:
+- Every discovered required executable and DLL has a manifest entry.
+- Every manifest entry corresponds to a valid file within the engine directory.
+- Missing entries cause verification failure.
+- Existing same-size corruption continues to be detected.
+Task 3 — Regression testing
+
+Run the complete test suite and add the two specific regression tests.
+
+Do not change unrelated application functionality.
+Windows validation
+After the correction, perform the existing Windows checklist.
+
+The highest-value checks are:
+1. Fresh Windows 11 installation.
+2. CPU engine installation.
+3. GGUF model registration and loading.
+4. Actual CPU text generation.
+5. Stop during generation.
+6. Application closure during model loading.
+7. Application closure during engine download.
+8. Forced termination of Hearth with a running engine.
+9. Reinstallation without dependency downloads.
+10. Offline startup and generation.
+A successful execution of these checks would provide substantially stronger evidence than additional speculative source reviews.
+16. Milestone 1 readiness assessment
+Good progress — close to acceptance
+Hearth 0.1.2 is a credible improvement over 0.1.1.
+
+The main reliability mechanisms have been implemented rather than merely documented.
+Environment replacement
+One HIGH issue
+
+Process management
+Substantially corrected
+
+Engine integrity
+Completeness correction
+
+Download verification
+Corrected
+
+Archive extraction
+Good implementation
+
+Persistent installation
+Good implementation
+
+CPU inference
+Source looks correct
+
+Windows 11 operation
+Not verified
+
+Real GGUF generation
+Not verified
+
+
+My recommendation
+I recommend continuing with correction round 2, not restarting the project or extending the audit into a major architectural exercise.
+
+There is no compelling evidence that Hearth needs a different architecture.
+
+The important remaining work is specific and bounded:
+- One environment recovery correction.
+- One engine manifest validation correction.
+- Focused regression testing.
+- Actual Windows 11 validation.
+After those corrections, I would prefer spending the remaining effort validating the complete user experience rather than continuing to search for increasingly obscure hypothetical problems.
+Final assessment
+Hearth 0.1.2 has moved beyond the state of the previous release in several important respects.
+
+The transactional installer, subprocess management and cryptographic engine verification represent genuine improvements.
+
+The remaining HIGH finding is real, reproducible from the source's execution logic, and worth correcting. The manifest issue is similarly concrete but narrower.
+
+Neither requires a redesign.
+
+I would not reject Hearth or abandon the current implementation. I would proceed with correction round 2 and aim to close Milestone 1 after focused Windows testing.
+
+The ultimate acceptance criterion should remain simple:
+A user can install Hearth on Windows 11, register an existing instruction-tuned GGUF model, load it using CPU inference, have a meaningful conversation, stop generation, close the application safely, and reopen it without losing their installation or conversations.
+
+Until that complete scenario is demonstrated on Windows, the project is technically promising but not yet fully validated.
