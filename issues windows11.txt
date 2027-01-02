@@ -1,0 +1,39 @@
+1. Issues observed during Windows 11 testing
+Area	Issue observed	Required improvement
+Model settings	Changing context size to 16,000 did not update the active chat, which continued showing 4,096.	Apply changes through a safe model reload and update the displayed context size automatically.
+Model settings	Settings were limited and poorly organised.	Provide properly grouped advanced settings, following the redesign requirements.
+Model settings	Context size needs to be remembered separately for each model.	Store configuration independently for every model.
+Chat display	A horizontal divider appeared across the chat during generation and sometimes remained afterwards.	Investigate and fix the unwanted divider/rendering issue.
+Chat scrolling	The scrollbar did not automatically follow new streamed text.	Automatically scroll during generation unless the user manually scrolls upwards.
+File creation	When asked to create an HTML file, the model only returned code and instructions to copy it into Notepad.	Implement actual file creation and saving through Hearth's development/file tools.
+Chat organisation	Model selection, assistant selection and configuration controls were not sufficiently clear.	Reorganise the chat interface using Jan's layout principles.
+Settings organisation	Settings felt messy, with insufficient grouping and clarity.	Reorganise settings into logical categories and make model-specific settings accessible from chat.
+2. Functionality that worked during testing
+These are important because Claude should preserve them.
+- Installation: Hearth installed successfully on Windows 11.
+- Persistent installation: Subsequent launches reused the existing environment without reinstalling packages.
+- Engine: The CPU llama.cpp engine downloaded and worked.
+- GGUF registration: An existing GGUF model was successfully registered from its original location.
+- CPU inference: Gemma 4 E4B generated real responses.
+- Streaming: Responses appeared progressively during generation.
+- Conversation history: Previous conversations remained available after closing and reopening Hearth.
+- Font settings: Chat, input, code, sidebar and general font sizes could be changed and persisted.
+- TXT attachments: Hearth successfully read and summarised a simple text file.
+- Long-document summarisation: A separate conversation produced a structured summary of a longer document, reaching a proper conclusion.
+3. Performance observations
+Our Gemma 4 E4B test produced these measurements:
+Measurement	Result
+Generated tokens	880
+Generation speed	8.8 tokens/second
+Time to first token	6.13 seconds
+Prompt processing	103 tokens/second
+Total generation time	105.8 seconds
+These are recorded observations, not a controlled benchmark. We did not establish reliable CPU/GPU utilisation during active generation.
+4. Important implementation gaps
+One particularly important gap was exposed by the HTML test:
+
+Hearth needs to do more than generate code in a chat response.
+
+It must be able to create actual project files, save them in the correct location, execute them and show the result in its development environment.
+
+This is part of Hearth's intended development functionality, not merely a cosmetic improvement.
