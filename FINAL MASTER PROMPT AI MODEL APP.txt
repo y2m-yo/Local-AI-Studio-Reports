@@ -1,0 +1,1899 @@
+# MASTER PROMPT
+# Create an Original Local AI Development Studio for Windows 11
+
+## 1. THE MISSION
+
+I want you to independently design and build a completely original Windows 11 desktop application.
+
+The application will be a local AI assistant and autonomous software development studio.
+
+This is a greenfield project. Start from a completely blank slate.
+
+Do not assume an existing application, architecture, codebase or product design. Do not inherit decisions from other projects.
+
+You are responsible for designing the application, selecting appropriate supporting libraries and creating an architecture that best fulfils the requirements below.
+
+However, one technology requirement is mandatory:
+
+**The application itself must be built using Python.**
+
+Use Python 3 as the primary programming language and PySide6 (Qt for Python) as the preferred desktop GUI framework.
+
+The desktop interface, application logic, conversation management, model management, project management, job orchestration and application services must be implemented in Python.
+
+You may use established Python libraries, frameworks, inference engines and other proven technologies where appropriate.
+
+The application must have its own original identity, architecture and user experience.
+
+Think independently, make sensible technical decisions and build something genuinely useful.
+
+Do not simply produce a technical plan. Your objective is to deliver a working application.
+
+## 2. MANDATORY TECHNOLOGY AND PROJECT REQUIREMENTS
+
+### Desktop application
+
+- Use Python 3 as the primary application language.
+- Use PySide6 for the Windows desktop interface.
+- Use Qt capabilities where appropriate for windows, layouts, widgets, menus, dialogs, notifications and integrated previews.
+- Keep the application responsive during model inference and long-running operations.
+- Use appropriate Python threading, asynchronous execution, worker processes or Qt mechanisms to prevent blocking the interface.
+- Use Windows-compatible libraries and APIs.
+- Do not build the main application in another programming language or desktop framework.
+
+JavaScript, HTML and CSS may be used where genuinely necessary for browser-based previews or generated web projects, but they must not replace Python as the application's primary implementation language.
+
+### Complete source project
+
+I want to work with Claude using one complete application ZIP.
+
+This is an important development requirement.
+
+The entire source project must be easy to package, share, upload and modify as one ZIP file.
+
+Requirements:
+
+- Keep the complete compressed source project comfortably below 30 MB.
+- Aim for a maximum compressed size of 20 MB.
+- Include everything necessary for Claude to understand, modify and rebuild the application.
+- Include source code, configuration, application assets, project instructions and dependency manifests.
+- Exclude downloaded dependencies, virtual environments, model files, caches, temporary files and generated build artifacts.
+- Do not create unnecessary large assets or duplicate libraries.
+- Provide a simple way to generate a complete source ZIP.
+- The ZIP must contain the complete project, not an incomplete selection of files.
+- Document the exact steps needed to install dependencies and run the application.
+
+The user should not need to select individual files or understand the internal project structure to share the application with Claude.
+
+Keep the application maintainable and organised, but avoid unnecessary architectural complexity.
+
+### Dependencies
+
+Use sensible Python dependencies.
+
+Prefer established, well-maintained libraries.
+
+Provide a clear dependency manifest and a straightforward installation process.
+
+Avoid unnecessary dependencies that significantly increase project size.
+
+Do not include installed Python packages or virtual environments in the source ZIP.
+
+The application must be reproducible from the source project using documented installation instructions.
+
+### Windows packaging
+
+The final application must be distributable as a Windows 11 desktop application.
+
+Provide a practical packaging and installation process.
+
+The user should not need to understand Python to install or use the finished application.
+
+## 3. THE PRODUCT VISION
+
+The application should combine:
+
+- A powerful conversational AI assistant.
+- Local AI inference using llama.cpp.
+- CPU inference by default, with optional GPU acceleration.
+- Advanced model configuration.
+- Custom assistant profiles and system instructions.
+- Thinking and reasoning controls.
+- Autonomous internet research.
+- File and document understanding.
+- Image understanding and text extraction.
+- Website and link understanding.
+- AI-assisted software development.
+- An autonomous AI development team.
+- Windows command execution.
+- Automatic testing and error correction.
+- Live application previews.
+- Project management.
+- Persistent Python environments.
+- Performance monitoring.
+- Application logging and diagnostics.
+- Project export.
+- Persistent Pause and Resume Jobs.
+
+The application should be approachable for someone without programming experience.
+
+It should feel simple on the surface while being powerful underneath.
+
+## 4. TARGET HARDWARE
+
+The application will run on:
+
+- Intel Core i7-8700 processor.
+- 6 physical cores and 12 logical threads.
+- 24 GB DDR4 RAM.
+- NVIDIA GTX 970 with 4 GB VRAM.
+- Windows 11.
+
+### Hardware requirements
+
+- All AI inference must run locally.
+- CPU inference must be the default.
+- GPU acceleration must be optional.
+- Users must be able to switch between CPU and GPU inference.
+- Support compatible local GGUF models.
+- Use llama.cpp as the primary inference engine.
+- Do not use cloud inference as a substitute for local inference.
+- Keep the desktop interface responsive during inference.
+- Provide sensible CPU, RAM and GPU resource controls.
+- Report actual resource usage.
+
+The application must remain fully functional without a compatible GPU.
+
+Do not assume that the target GPU can accommodate an entire model in VRAM.
+
+Support partial GPU offloading where appropriate.
+
+## 5. ORIGINAL APPLICATION DESIGN
+
+Create an original application name, logo and visual identity.
+
+### Visual direction
+
+I want the interface to closely reproduce the overall visual appearance and interaction experience of Claude Desktop.
+
+Use Claude's actual interface as a visual reference.
+
+Pay particular attention to:
+
+- Dark charcoal background.
+- Sidebar proportions and layout.
+- Muted surface colours.
+- Typography and spacing.
+- Message presentation.
+- Code formatting.
+- Subtle borders.
+- Clean input area.
+- Minimal controls.
+- Conversation layout.
+- Overall interaction conventions.
+
+The objective is a very close recreation of the interface experience, not merely something vaguely inspired by it.
+
+Maintain our own application identity.
+
+Do not use Claude branding, logos or proprietary assets.
+
+### Typography and Font Size Customisation.
+
+Use Claude Desktop's typography and visual hierarchy as the reference. Aim for 16px primary chat text, 14px sidebar text, 12–13px secondary labels, and comfortable line spacing of approximately 1.4–1.5 for body text. Implement configurable font sizes through Settings, allowing independent adjustments for chat, input, code editor, sidebar, and general interface text. Changes must apply immediately without restarting the application and persist between sessions.
+
+### Main navigation
+
+Keep the application simple.
+
+Main sections:
+
+1. Chat
+2. Projects
+3. Development
+4. Settings
+
+Integrate live previews into the workspace.
+
+Avoid unnecessary menus, complicated navigation and technical terminology.
+
+## 6. COMPLETE CHAT EXPERIENCE
+
+Build a fully functional conversational AI interface.
+
+Users must be able to:
+
+- Start conversations.
+- Continue previous conversations.
+- Create new conversations.
+- Select local models.
+- Select custom assistant profiles.
+- Switch between assistant profiles.
+- Stream responses.
+- Stop generation.
+- Copy responses.
+- Ask follow-up questions.
+- Attach files.
+- Attach images.
+- Share website links.
+- Ask the AI to research subjects.
+- Ask the AI to explain technical and non-technical material.
+- Control thinking and reasoning behaviour.
+
+Store conversation history locally.
+
+Each conversation must preserve its selected model, assistant profile, relevant configuration and reasoning preferences.
+
+### File attachments
+
+Users must be able to attach files directly to chat.
+
+Support:
+
+- Drag and drop.
+- Windows file picker.
+- Multiple attachments.
+- Clear attachment previews.
+- Removing attachments before sending.
+
+Support common formats, including:
+
+- TXT
+- PDF
+- DOCX
+- XLSX
+- CSV
+- JSON
+- XML
+- Python
+- JavaScript
+- TypeScript
+- HTML
+- CSS
+- Markdown
+- Other common programming and document formats.
+
+The AI must be able to:
+
+- Read and explain documents.
+- Analyse spreadsheets.
+- Review source code.
+- Find errors in project files.
+- Compare documents.
+- Extract important information.
+- Modify attached source files.
+- Use attachments as project references.
+
+The AI should be able to work with an attached file, not merely describe its contents.
+
+Display attachments clearly in conversations.
+
+Keep file processing local wherever possible.
+
+Never send private files to external services without explicit authorization.
+
+## 7. IMAGE UNDERSTANDING AND OCR
+
+Image understanding must be a standard chat capability.
+
+Users should be able to upload photographs, screenshots, scanned pages and other images.
+
+Implement both image understanding and OCR (Optical Character Recognition).
+
+### Text extraction and transcription
+
+- Read text from photographs.
+- Read screenshots.
+- Read scanned documents.
+- Read signs and labels.
+- Extract text from photographed book pages.
+- Recognise printed text.
+- Recognise handwriting where supported and sufficiently legible.
+- Preserve paragraph structure and formatting as closely as possible.
+
+### Image understanding
+
+- Explain what an image depicts.
+- Identify important visual elements.
+- Describe diagrams and screenshots.
+- Interpret charts and tables where possible.
+- Explain technical screenshots.
+- Identify visible error messages.
+
+### Translation
+
+- Extract text from images.
+- Translate extracted text.
+- Explain its meaning.
+
+### Code screenshots
+
+- Read source code from screenshots.
+- Reconstruct code as accurately as possible.
+- Explain the code.
+- Help identify programming errors.
+
+### Accuracy
+
+Never invent missing or unreadable text.
+
+Identify uncertain sections clearly.
+
+Distinguish extracted text from interpretation.
+
+If a local model cannot process images directly, implement an appropriate local image-processing and OCR pipeline.
+
+Do not silently introduce cloud image processing.
+
+## 8. LINK UNDERSTANDING AND INTERNET RESEARCH
+
+The AI must be able to research information independently on the internet.
+
+Internet access is an important product capability.
+
+The user controls their own internet connection and decides what to research.
+
+Do not implement arbitrary keyword blocking, topic restrictions or ideological filtering.
+
+### Link understanding
+
+Users can paste one or multiple URLs into chat.
+
+The AI must be able to:
+
+1. Open the provided URL.
+2. Retrieve and read accessible page content.
+3. Follow relevant links.
+4. Read related documentation.
+5. Understand the material.
+6. Explain it in straightforward language.
+7. Answer follow-up questions using the researched material.
+
+Examples:
+
+- Explain this website.
+- Read this tutorial and teach me how it works.
+- Explain this technical documentation.
+- Analyse this GitHub repository.
+- Compare these two articles.
+- Explain this code example.
+- Find the important information on this page.
+
+If a page is inaccessible, requires authentication or blocks automated access, explain the limitation honestly.
+
+Never pretend to have read content that was not retrieved.
+
+### Autonomous research
+
+The AI should independently decide when research is needed.
+
+It must be able to:
+
+- Search the web.
+- Open websites.
+- Follow links.
+- Read documentation.
+- Investigate GitHub repositories.
+- Read source code.
+- Examine technical discussions and forums.
+- Compare different solutions.
+- Research errors and troubleshooting information.
+- Find relevant examples.
+
+Ordinary public searching and reading should not require repeated permission.
+
+Provide source links and distinguish verified information from assumptions.
+
+### Privacy
+
+Public internet research is allowed.
+
+However:
+
+- Do not upload private project files without authorization.
+- Do not upload personal documents.
+- Do not expose credentials or private information.
+- Do not send conversation history to external services.
+- Do not publish projects or modify external accounts without authorization.
+
+## 9. LOCAL AI MODEL MANAGEMENT AND INFERENCE ENGINE
+
+Use llama.cpp as the primary local inference engine.
+
+Do not build a custom inference engine from scratch.
+
+The application must support compatible local GGUF models.
+
+### Python integration
+
+Integrate llama.cpp with the Python application using an appropriate, reliable approach.
+
+You may use:
+
+- llama.cpp Python bindings where appropriate.
+- The llama.cpp server API.
+- A managed llama.cpp subprocess controlled by Python.
+
+Choose the approach that provides the best balance of reliability, performance, maintainability and compatibility.
+
+The Python application must control model loading, unloading, inference requests, configuration, streaming and process management.
+
+Keep the interface responsive while inference is running.
+
+### Model management
+
+Required capabilities:
+
+- Browse for local GGUF models.
+- Add models.
+- Load models.
+- Unload models.
+- Switch models.
+- Display model information.
+- Display loading progress.
+- Handle incompatible or damaged models gracefully.
+- Display model architecture and relevant metadata when available.
+- Display model compatibility information.
+- Preserve model-specific configurations.
+
+### CPU and GPU inference
+
+CPU inference must be the default.
+
+Users must have the option to enable GPU acceleration when compatible hardware and drivers are available.
+
+Requirements:
+
+- CPU inference.
+- Optional NVIDIA CUDA acceleration.
+- Support other suitable acceleration backends where practical, such as Vulkan.
+- Detect available and compatible backends.
+- Allow manual switching between CPU and GPU.
+- Allow GPU layer offloading configuration.
+- Support partial GPU offloading.
+- Display the currently active inference backend.
+- Display GPU and VRAM usage when applicable.
+- Display CPU and RAM usage.
+- Explain backend compatibility problems.
+- Offer CPU fallback if GPU inference fails.
+
+Never silently switch inference backends without informing the user.
+
+Do not assume every GPU supports every backend.
+
+The application must work properly in CPU-only mode even if GPU drivers or acceleration libraries are unavailable.
+
+### Model performance
+
+Measure and report actual model loading and inference performance.
+
+Do not present estimates as measured results.
+
+## 10. ADVANCED MODEL CONFIGURATION
+
+Provide comprehensive model configuration options.
+
+The interface should have two levels:
+
+**Basic Settings:** Straightforward controls for everyday users.
+
+**Advanced Settings:** Expandable controls for users who want more control over inference.
+
+Expose relevant llama.cpp and model-specific settings, including:
+
+- Context size.
+- CPU thread count.
+- Batch size.
+- Micro-batch size.
+- GPU layers.
+- Temperature.
+- Top P.
+- Top K.
+- Min P.
+- Repetition penalty.
+- Frequency penalty.
+- Presence penalty.
+- Maximum generated tokens.
+- Stop sequences.
+- Random seed.
+- Flash Attention, where supported.
+- KV cache configuration.
+- KV cache memory options.
+- Other useful supported sampling and inference parameters.
+
+### Requirements
+
+- Display sensible defaults.
+- Explain technical settings in simple language.
+- Provide tooltips where useful.
+- Validate values before applying them.
+- Identify settings unsupported by the selected model or backend.
+- Do not silently ignore unsupported settings.
+- Allow users to save and reuse configurations.
+- Support per-model configurations.
+- Support assistant-specific configuration overrides.
+- Clearly show which settings are currently active.
+- Avoid overwhelming ordinary users with technical controls.
+
+Changing a setting must actually affect the inference request.
+
+Do not implement cosmetic controls that have no effect.
+
+## 11. CUSTOM ASSISTANTS AND INSTRUCTION PROFILES
+
+Implement a custom assistant system similar in functionality to Jan's Add Assistant feature.
+
+The purpose is to let users create specialised assistant profiles using the same underlying model.
+
+For example, a user might use Gemma with a Web Developer profile, then switch to a Bug Hunter profile without changing the underlying model.
+
+The model stays the same. Its instructions, behaviour and optionally its generation settings change.
+
+### Assistant profile management
+
+Users must be able to:
+
+- Create assistants.
+- Edit assistants.
+- Duplicate assistants.
+- Delete assistants.
+- Select assistants.
+- Switch between assistants directly from chat.
+- Save assistants for future conversations.
+
+Each assistant profile should contain:
+
+- Assistant name.
+- Description.
+- Custom system instructions.
+- Optional preferred model.
+- Optional generation settings.
+- Optional thinking/reasoning preference.
+- Optional tool permissions or preferences.
+- Optional behavioural guidelines.
+
+### Example profiles
+
+Include several example profiles:
+
+**Web Developer**
+- Experienced web developer.
+- Writes clean, maintainable code.
+- Follows sensible development practices.
+- Explains important implementation decisions.
+- Considers usability and performance.
+
+**Bug Hunter**
+- Focuses on finding bugs and weaknesses.
+- Examines edge cases.
+- Looks for security problems.
+- Investigates unexpected behaviour.
+- Provides reproducible findings.
+
+**Code Reviewer**
+- Critically examines code.
+- Identifies poor design decisions.
+- Finds maintainability problems.
+- Suggests practical improvements.
+
+**Software Architect**
+- Evaluates architecture.
+- Considers maintainability and scalability.
+- Identifies technical risks.
+- Recommends practical solutions.
+
+**Researcher**
+- Investigates documentation and technical resources.
+- Compares alternative approaches.
+- Verifies claims using sources.
+- Distinguishes facts from assumptions.
+
+**Tester**
+- Focuses on test coverage.
+- Reproduces errors.
+- Checks edge cases.
+- Verifies corrections.
+
+### Important requirements
+
+1. Assistant profiles must be independent of the underlying model.
+2. Users must be able to use the same profile with different compatible models.
+3. Users must be able to switch profiles directly from the chat interface.
+4. Each conversation must retain its selected assistant profile.
+5. Projects must optionally have a default assistant profile.
+6. New conversations in a project should automatically inherit its default profile.
+7. Profiles must persist across application restarts.
+8. Users must be able to create profiles without manually editing configuration files.
+9. Assistant-specific settings must not unexpectedly overwrite global model settings.
+10. Clearly display the active assistant profile in the chat interface.
+
+### Relationship with Team Mode
+
+Custom assistant profiles and Team Mode are separate systems.
+
+Assistant profiles define how a model behaves when performing a task.
+
+Team Mode defines how different roles collaborate to complete a task.
+
+Team Mode must be able to use the same underlying model with different role instructions, even when no custom assistant profile is selected.
+
+Both systems should work together without duplicating or conflicting with one another.
+
+## 12. THINKING AND REASONING MODE
+
+Implement a dedicated Thinking/Reasoning control in the chat interface.
+
+Make it easily accessible beside the chat input.
+
+Provide three selectable modes:
+
+**Auto**
+- Allow the model and its chat template to determine whether extended reasoning should be enabled.
+- Use appropriate model-specific reasoning behaviour.
+
+**On**
+- Enable extended reasoning whenever supported by the selected model.
+- Use the correct model-specific reasoning mechanisms.
+
+**Off**
+- Disable extended reasoning where supported.
+- Prefer direct responses and normal generation.
+
+### Requirements
+
+1. Make the control clearly visible and easy to access.
+2. Clearly display the currently selected mode.
+3. Persist the user's preference per model.
+4. Allow individual conversations to override the model's default preference.
+5. Support model-specific reasoning controls and chat-template parameters through llama.cpp.
+6. Respect model-specific thinking tokens, templates and reasoning mechanisms.
+7. Do not assume every model supports extended reasoning.
+8. Clearly indicate when a model does not support a selected reasoning mode.
+9. Where supported, display model-provided reasoning or analysis separately from the final answer in a collapsible Thinking section.
+10. Never display raw reasoning control tokens as ordinary response text.
+11. Changing the setting must correctly update subsequent inference requests, including prompt construction and chat-template parameters.
+12. Ensure reasoning settings remain consistent across conversation history, context management, model reloads and tool calls.
+13. Do not implement this as a cosmetic UI toggle. It must genuinely affect inference behaviour.
+
+Where supported, also provide a reasoning effort or thinking budget setting, such as:
+
+- Low.
+- Medium.
+- High.
+
+Only expose settings that the selected model and inference backend can actually use.
+
+Do not assume that all models expose the same reasoning capabilities.
+
+Do not claim access to hidden internal reasoning. Only display reasoning or analysis that the model explicitly makes available.
+
+## 13. AI TEAM MODE AND SINGLE-AGENT MODE
+
+Provide a clearly visible AI Team Mode ON/OFF switch.
+
+Never silently change modes.
+
+### Single-Agent Mode — OFF
+
+When AI Team Mode is OFF:
+
+- One selected model handles the task directly.
+- No automatic multi-role orchestration.
+- No automatic worker delegation.
+- No team discussion.
+- No automatic team review cycle.
+
+The model can still use appropriate tools, including web research, file access, terminal commands and testing.
+
+This mode allows users to compare different models and assistant profiles fairly.
+
+### Team Mode — ON
+
+When AI Team Mode is ON, the application automatically coordinates a development team.
+
+The team has five roles.
+
+**Manager**
+- Understands the request.
+- Plans the work.
+- Defines acceptance criteria.
+- Assigns responsibilities.
+- Coordinates the team.
+
+**Developer**
+- Writes and modifies code.
+- Creates project files.
+- Implements features.
+- Integrates components.
+
+**Tester**
+- Runs applications.
+- Executes tests.
+- Identifies defects.
+- Reports actual results.
+
+**Fixer**
+- Investigates failures.
+- Diagnoses errors.
+- Corrects problems.
+- Requests additional information when necessary.
+
+**Reviewer**
+- Checks implementation quality.
+- Compares results against requirements.
+- Identifies missing functionality.
+- Confirms whether acceptance criteria are satisfied.
+
+### Automatic development lifecycle
+
+The user submits one request and the team handles the entire lifecycle.
+
+Expected workflow:
+
+1. Manager analyses the request.
+2. Manager creates a plan and acceptance criteria.
+3. Developer implements the solution.
+4. Tester executes the application and tests.
+5. Reviewer evaluates the results.
+6. Fixer addresses identified problems.
+7. Tester repeats relevant tests.
+8. Reviewer verifies corrections.
+9. The cycle repeats when necessary.
+10. Manager reports completion or a clearly explained blocker.
+
+Do not require the user to separately request testing, reviewing or fixing.
+
+### Sequential execution
+
+Initially, all workers must operate sequentially using one loaded model.
+
+Each role receives its own instructions, responsibilities and relevant context.
+
+This saves RAM and CPU resources.
+
+Keep orchestration separate from model execution so parallel workers can be introduced later without replacing the entire architecture.
+
+Do not implement parallel workers now.
+
+Do not overengineer future functionality.
+
+### Model and profile selection in Team Mode
+
+Team Mode must be able to use the selected underlying model for all roles.
+
+Each role must receive its own specialised instructions.
+
+The same model can therefore act as Manager, Developer, Tester, Fixer or Reviewer depending on the current task.
+
+Custom assistant profiles must not interfere with the role instructions.
+
+## 14. AGENT COMMUNICATION
+
+Team members must be able to communicate with one another.
+
+Examples:
+
+- Developer asks Tester to reproduce an error.
+- Tester asks Developer to explain an implementation.
+- Reviewer disagrees with a proposed solution.
+- Fixer requests diagnostic information.
+- Manager delegates additional work.
+
+Implement a Team Conversation view.
+
+Show:
+
+- Sender.
+- Recipient.
+- Message.
+- Reason for communication.
+- Assignment.
+- Findings.
+- Responses.
+- Decisions.
+
+Messages must represent actual communication and orchestration events.
+
+Never fabricate conversations.
+
+Preserve communication history.
+
+## 15. LIVE ACTIVITY MONITOR
+
+Users must be able to see what the AI is actually doing.
+
+Do not display generic activity messages when more meaningful information is available.
+
+Show real activity events:
+
+- Model loading.
+- Model inference.
+- Active inference backend.
+- Web searching.
+- Opening pages.
+- Reading documentation.
+- Reading GitHub files.
+- Reading project files.
+- Creating files.
+- Editing files.
+- Executing Windows commands.
+- Launching applications.
+- Running tests.
+- Detecting errors.
+- Applying fixes.
+- Retesting.
+- Exporting projects.
+
+Each event should include relevant information:
+
+- Worker.
+- Tool.
+- Operation.
+- Start time.
+- End time.
+- Actual result.
+- Success or failure.
+- Relevant output or error information.
+
+Provide three viewing levels:
+
+**Simple:** Understandable progress for ordinary users.
+
+**Detailed:** More information about tasks and tool operations.
+
+**Developer:** Technical logs, command output and diagnostics.
+
+Distinguish clearly between:
+
+1. What the AI intends to do.
+2. What action was actually executed.
+3. What result actually occurred.
+
+Never claim an action happened unless the corresponding tool really executed it.
+
+Persist activity history.
+
+The Activity Monitor and the application logging system are related but separate:
+
+- The Activity Monitor shows user-friendly information about what the AI is doing.
+- Application logs record technical events, warnings, errors and diagnostic information for troubleshooting.
+
+Do not use the Activity Monitor as a replacement for proper application logging.
+
+## 16. INLINE CODE AND FILE ARTIFACTS
+
+Provide an inline code experience similar to Jan's artifact presentation.
+
+Generated and modified files should appear directly inside the conversation.
+
+Each relevant file card should include:
+
+- Filename.
+- File location.
+- Code.
+- Preview, where applicable.
+- Copy.
+- Open in project editor.
+- Changes.
+- Added lines.
+- Removed lines.
+
+Update the artifact view as files are created or modified.
+
+Displayed code must match the actual file on disk.
+
+Never claim a file was saved before the save operation succeeded.
+
+## 17. SOFTWARE DEVELOPMENT CAPABILITIES
+
+The AI must be able to create complete software projects.
+
+Support common technologies, including:
+
+- HTML.
+- CSS.
+- JavaScript.
+- Python.
+- Other practical programming languages and frameworks where supported.
+
+Required capabilities:
+
+- Create projects.
+- Create folders.
+- Create files.
+- Read files.
+- Modify files.
+- Delete files with appropriate safeguards.
+- Refactor code.
+- Debug problems.
+- Install dependencies.
+- Run applications.
+- Execute tests.
+- Analyse errors.
+- Correct defects.
+- Retest changes.
+
+The AI must work with existing projects as well as create new ones.
+
+Protect user data.
+
+Never perform destructive project operations without appropriate safeguards.
+
+## 18. WINDOWS EXECUTION ENVIRONMENT
+
+This is a Windows-first application.
+
+Use Windows-compatible execution methods.
+
+The AI must be able to:
+
+- Execute permitted Windows commands.
+- Launch applications.
+- Run project scripts.
+- Capture standard output.
+- Capture errors.
+- Monitor running processes.
+- Stop processes.
+- Detect failed executions.
+
+Provide appropriate process isolation and resource controls.
+
+Do not assume a Linux environment.
+
+Command execution must be observable and recoverable.
+
+## Windows-Only Command Execution
+
+The application is designed exclusively for Windows 11. All AI models, assistants, agents, and automated development workflows must respect this operating-system requirement.
+
+1. Never assume Linux, Unix, or macOS environments.
+2. Never execute Linux-specific commands such as `ls`, `grep`, `chmod`, `sudo`, `apt`, `bash`, or `rm` in the Windows execution environment.
+3. Use Windows-compatible PowerShell commands or Windows executables when shell commands are necessary.
+4. Prefer Python's cross-platform standard libraries, such as pathlib, shutil, and subprocess, whenever appropriate.
+5. Detect and verify the actual operating system before executing commands.
+6. Do not blindly execute shell commands generated by an AI model. Validate commands against the detected operating system and reject incompatible commands.
+7. If a model generates an incompatible command, explain the problem and automatically translate it into an appropriate Windows or Python equivalent where possible.
+8. If a safe equivalent cannot be determined, stop and report the issue rather than attempting execution.
+9. Apply these requirements consistently to single-model chat, Team Mode, Developer, Tester, Fixer, Reviewer, and all autonomous agents.
+10. Log rejected commands, corrections, and execution failures in the application's diagnostic logs.
+
+These restrictions apply to the application's Windows execution environment. Linux commands may still be discussed or analysed when reviewing external code or documentation, but must never be executed accidentally on Windows.
+
+## 19. REUSABLE PYTHON ENVIRONMENTS
+
+Implement persistent Python environment management.
+
+Avoid repeatedly downloading and installing the same packages.
+
+Required capabilities:
+
+- Detect installed Python versions.
+- Detect installed packages.
+- Record package versions.
+- Reuse compatible installed packages.
+- Maintain a shared package cache.
+- Reuse compatible environments.
+- Create isolated project environments when versions conflict.
+- Install missing dependencies when necessary.
+- Verify successful installations.
+- Recover from failed installations.
+
+Do not create a completely new Python environment for every task unnecessarily.
+
+Simple HTML/CSS/JavaScript projects must work without requiring Python or Node.js.
+
+Keep environment management understandable and mostly automatic.
+
+## 20. LIVE PREVIEW
+
+Users must be able to see and interact with applications the AI creates.
+
+Provide an integrated preview workspace.
+
+Required capabilities:
+
+- Launch generated applications.
+- Display browser-based projects.
+- Reload after changes.
+- Display runtime errors.
+- Show application output.
+- Allow the user to interact with the application.
+
+The preview must show the actual running project, not a static screenshot or mock-up.
+
+Use an appropriate Python-compatible approach for integrating previews into the desktop application.
+
+## 21. AUTOMATIC ERROR DETECTION AND CORRECTION
+
+This is a core capability, particularly in Team Mode.
+
+The AI should:
+
+1. Run the application.
+2. Detect failures.
+3. Capture relevant error information.
+4. Investigate the cause.
+5. Research solutions if necessary.
+6. Apply corrections.
+7. Run the application again.
+8. Verify the correction.
+
+Repeat until acceptance criteria pass or a genuine blocker is reached.
+
+Never claim an error was fixed without retesting.
+
+Avoid endless automatic retry loops.
+
+If progress is impossible, explain the problem and offer a practical next step.
+
+## 22. LIVE PERFORMANCE MONITORING
+
+Provide actual measured performance information.
+
+Display:
+
+- Generation speed in tokens per second.
+- Average generation speed.
+- Total generated tokens.
+- Time to first token.
+- Total generation time.
+- Prompt processing speed, when supported.
+- Model loading time.
+- CPU usage.
+- RAM usage.
+- GPU usage.
+- VRAM usage.
+- Active inference backend.
+- GPU offloaded layers, where applicable.
+
+Measurements must come from actual inference and system measurements.
+
+Never display fabricated or estimated token speeds as measured results.
+
+Clearly distinguish measured values from estimates.
+
+Preserve performance statistics so users can compare:
+
+- Different models.
+- Different quantizations.
+- CPU versus GPU inference.
+- Different thread counts.
+- Different context sizes.
+- Different inference configurations.
+
+## 23. PROJECT MANAGEMENT AND EXPORT
+
+Provide a simple Projects section.
+
+Users must be able to:
+
+- Create projects.
+- Open projects.
+- View project files.
+- Continue previous work.
+- See project history.
+- Run projects.
+- Preview applications.
+- Export completed projects.
+- Assign a default assistant profile to a project.
+
+Support ZIP export.
+
+The exported ZIP must contain actual project files and necessary supporting assets.
+
+Exclude unnecessary temporary files, caches and private application data.
+
+Verify that the export succeeds.
+
+## 24. SETTINGS AND USER CONTROL
+
+Provide straightforward settings for:
+
+- Local model management.
+- CPU and GPU inference.
+- Inference backend selection.
+- CPU thread limits.
+- GPU layer offloading.
+- Advanced model parameters.
+- Custom assistant profiles.
+- Thinking and reasoning preferences.
+- AI Team Mode ON/OFF.
+- Activity display level.
+- Python environment management.
+- Storage locations.
+- Application preferences.
+- Application logging and diagnostics.
+
+Keep technical settings separate from everyday controls.
+
+Do not overwhelm the user.
+
+Provide sensible defaults.
+
+### Logging settings
+
+Provide a simple way to:
+
+- Open the logs folder.
+- View the location where logs are stored.
+- Access diagnostic information when troubleshooting.
+
+Do not turn Settings into a complicated logging configuration panel.
+
+The default logging configuration should work automatically without requiring the user to configure anything.
+
+## 25. APPLICATION LOGGING AND DIAGNOSTICS
+
+Implement a proper, straightforward and reliable application logging system from the beginning of development.
+
+This is a foundational requirement, not an optional feature to add later.
+
+Use Python's built-in `logging` module wherever possible.
+
+The purpose is simple:
+
+**When something goes wrong, we need to be able to find the log file, understand what happened and share it with ChatGPT or Claude for troubleshooting.**
+
+### Logging architecture
+
+Create a central logging service that can be used by all major application components.
+
+The logging system must be available to:
+
+- Application startup and shutdown.
+- Desktop interface.
+- Model management.
+- llama.cpp integration.
+- Hardware detection.
+- Conversation management.
+- File and attachment processing.
+- Document and image processing.
+- Web research tools.
+- Project management.
+- Development tools.
+- Windows command execution.
+- Python environment management.
+- AI Team Mode and agent orchestration.
+- Job management.
+- Pause and Resume functionality.
+- Export operations.
+
+Do not create separate, disconnected logging systems for each component.
+
+Use one consistent application logging configuration.
+
+### Log storage
+
+- Automatically create a dedicated `logs` folder inside the application's user data directory.
+- Store logs outside the source project directory.
+- Use timestamped log entries.
+- Include the date and time, severity level, component or module name, and useful diagnostic message.
+- Include exception information and full traceback details when an error occurs.
+- Use rotating log files so they cannot grow indefinitely.
+- Apply sensible file size limits and retain a reasonable number of historical log files.
+- Use a readable text-based format that can easily be shared and inspected.
+
+The application must create and configure logging automatically.
+
+The user should not need to set it up manually.
+
+### Standard logging levels
+
+Support the standard Python logging levels:
+
+- DEBUG
+- INFO
+- WARNING
+- ERROR
+- CRITICAL
+
+Use them appropriately.
+
+Examples:
+
+**DEBUG**
+- Detailed diagnostic information.
+- Internal state changes useful during development.
+- Troubleshooting information.
+
+**INFO**
+- Application startup and shutdown.
+- Successful model loading.
+- Model switching.
+- Important application operations.
+- Successful project operations.
+- Job state changes.
+
+**WARNING**
+- Unsupported model settings.
+- Resource limitations.
+- Recoverable problems.
+- Optional components that are unavailable.
+- Fallback to an alternative supported method.
+
+**ERROR**
+- Failed model loading.
+- Inference failures.
+- Attachment processing failures.
+- Failed commands.
+- Failed project operations.
+- Failed tests.
+- Unexpected application errors.
+
+**CRITICAL**
+- Serious failures that prevent essential application functionality.
+- Major data integrity or recovery problems.
+
+### Exception handling
+
+Capture unexpected exceptions and their full traceback information.
+
+Do not silently swallow errors.
+
+When an operation fails:
+
+1. Record the relevant error in the log.
+2. Include useful context identifying the component and operation.
+3. Preserve the full exception traceback.
+4. Inform the user in understandable language when appropriate.
+5. Continue running where safe and possible.
+
+Where appropriate, install a global exception handler for otherwise uncaught application exceptions.
+
+Logging an exception must not replace proper error handling.
+
+### Important events to record
+
+At minimum, record:
+
+- Application startup.
+- Application shutdown.
+- Application version and relevant environment information.
+- Model discovery.
+- Model loading and unloading.
+- Model switching.
+- Inference start and completion.
+- Inference failures.
+- Active inference backend.
+- GPU and CPU fallback events.
+- Attachment selection and processing results.
+- Document extraction failures.
+- Image processing and OCR failures.
+- Web research operation failures.
+- Project creation and file operations.
+- Windows command execution results.
+- Application launch failures.
+- Python dependency installation results.
+- AI Team Mode workflow events.
+- Agent execution failures.
+- Job creation and state changes.
+- Pause and Resume operations.
+- Checkpoint saving and recovery.
+- Project export operations.
+- Important storage and database errors.
+
+Avoid flooding logs with repetitive information.
+
+Do not record every generated token or unnecessarily duplicate large outputs.
+
+### Privacy and security
+
+Never log:
+
+- Passwords.
+- API keys.
+- Authentication tokens.
+- Private credentials.
+- Sensitive personal information.
+- Complete private document contents.
+- Entire conversation contents by default.
+- Other sensitive user data.
+
+Log useful diagnostic context without exposing private content.
+
+Sanitise sensitive information before recording external command output, exception messages or configuration values where necessary.
+
+### Logging reliability
+
+- Logging must not block the desktop interface.
+- Logging must not interfere with model inference.
+- Logging must not cause the application to crash if writing a log entry fails.
+- Use appropriate thread-safe logging mechanisms.
+- Ensure logs are flushed and closed appropriately during shutdown.
+- Handle log rotation safely.
+- Avoid duplicate handlers and duplicate log entries.
+- Ensure components use the same logging configuration.
+
+### User access
+
+Add a simple **Open Logs Folder** option in Settings.
+
+It should open the actual folder in Windows File Explorer.
+
+The user should be able to locate and share the log files without navigating through complicated application directories.
+
+### Development and troubleshooting
+
+Use the logging system during development, not only after release.
+
+When testing a feature:
+
+- Check relevant log entries.
+- Confirm that failures are recorded.
+- Verify that exceptions include useful traceback information.
+- Confirm that successful operations are recorded where appropriate.
+
+When reporting progress, distinguish between errors discovered during development and errors that remain unresolved.
+
+### Keep it simple
+
+Do not build an elaborate monitoring platform.
+
+Do not introduce an unnecessarily complicated logging framework.
+
+Do not duplicate the existing Activity Monitor.
+
+Use Python's standard logging facilities and a small, maintainable central logging service.
+
+**The logging system should be implemented during Milestone 1 and used by every major subsystem from the beginning.**
+
+## 26. PRIVACY AND SECURITY
+
+Privacy is fundamental.
+
+- Keep inference local.
+- Store conversations locally.
+- Keep project files local.
+- Do not upload private files without explicit authorization.
+- Do not expose credentials.
+- Protect user data.
+- Use appropriate command execution safeguards.
+- Preserve existing projects and application data.
+- Do not perform external account changes, purchases, publishing or uploads without authorization.
+
+Ordinary public internet research must remain available without unnecessary permission prompts.
+
+## 27. PAUSE, RESUME AND PERSISTENT JOBS
+
+The application must support fully persistent AI jobs that users can pause and resume across conversations, application restarts and Windows restarts.
+
+This is a core feature.
+
+A paused job must remain paused even when the application is closed or the computer is shut down.
+
+### 1. Pause
+
+Provide a visible Pause button whenever an autonomous job is running.
+
+Pausing must:
+
+- Safely stop model generation.
+- Stop agent orchestration.
+- Stop further automated actions.
+- Reach a safe checkpoint before stopping operations that cannot be interrupted immediately.
+- Save the complete job state to persistent local storage.
+- Preserve conversation history.
+- Preserve instructions and plans.
+- Preserve completed work.
+- Preserve pending tasks.
+- Preserve agent communications.
+- Preserve project files and their locations.
+- Preserve tool results.
+- Preserve test results.
+- Preserve outstanding issues.
+- Preserve the current workflow position.
+
+Ensure no background inference or autonomous activity continues after the job is paused.
+
+### 2. Persistent storage
+
+Paused jobs must survive:
+
+- Application closure.
+- Computer shutdown.
+- Windows restarts.
+- Unexpected application crashes.
+- Extended periods without opening the application.
+
+Store job state locally on disk, not just in application memory.
+
+Use reliable persistence so progress is not lost if the application closes unexpectedly.
+
+Use appropriate transactional or atomic saving methods where practical.
+
+Preserve references to project files and their actual locations.
+
+Never depend on keeping the original application process running.
+
+### 3. Resume
+
+When the user opens the application again, display previously paused jobs.
+
+Each paused job must have a clear Resume option.
+
+Resuming must:
+
+- Restore the previous conversation.
+- Restore the development context.
+- Restore the current task and plan.
+- Restore the Team Mode workflow when applicable.
+- Continue from the last successfully completed checkpoint.
+- Recognise completed work.
+- Recognise unfinished work.
+- Recognise pending actions.
+- Identify the next logical step.
+
+Do not restart the entire task.
+
+Do not unnecessarily repeat completed work.
+
+Do not lose previous decisions.
+
+Before continuing, briefly summarise where the job stopped and what will happen next.
+
+Never automatically resume a paused job.
+
+### 4. Multiple independent jobs
+
+Users must be able to pause several independent jobs.
+
+They must be able to:
+
+- Pause one development task.
+- Open another conversation.
+- Start an entirely different task.
+- Pause that task as well.
+- Switch between conversations.
+- Resume an earlier task whenever they want.
+
+Each job must maintain its own independent conversation, project context, files, instructions and workflow state.
+
+Resuming one job must not interfere with another.
+
+### 5. Job status
+
+Clearly display:
+
+- Running
+- Pausing
+- Paused
+- Resuming
+- Completed
+- Failed
+
+### 6. User control
+
+- Never automatically resume paused jobs when the application starts.
+- Never silently discard paused jobs.
+- Allow users to resume or permanently cancel a job.
+- Cancelling a job must not accidentally delete its project files.
+- Make job status visible in the conversation interface.
+
+### Core principle
+
+A paused job is like saving a game.
+
+Close the application, turn off the computer, come back tomorrow or next week, press Resume, and continue where you left off.
+
+This must be genuine persistent state, not merely a saved conversation that expects the AI to reconstruct everything from scratch.
+
+## 28. DEVELOPMENT PRINCIPLES
+
+These principles are mandatory.
+
+### Think independently
+
+You are responsible for selecting supporting technologies, libraries and implementation details within the mandatory Python/PySide6 architecture.
+
+Do not blindly follow an existing application's architecture.
+
+Evaluate practical options and choose what best serves this product and its target hardware.
+
+Use proven technologies where appropriate.
+
+### Build working functionality
+
+Do not spend excessive time creating technical foundations that users cannot actually use.
+
+Every milestone must produce something demonstrable.
+
+### Avoid unnecessary complexity
+
+Do not introduce:
+
+- Unnecessary abstractions.
+- Duplicate systems.
+- Speculative features.
+- Excessive infrastructure.
+- Premature parallel processing.
+- Complicated configuration systems.
+- Unnecessary dependencies.
+- Large bundled assets that make the source project difficult to share.
+
+Choose practical solutions.
+
+### Make decisions independently
+
+Make ordinary technical decisions without constantly asking the user.
+
+Ask only when an important product or architectural decision genuinely requires user input.
+
+### No endless audits
+
+Testing is necessary, but do not turn development into an endless sequence of audits, reports and minor corrections.
+
+Test the actual workflow.
+
+Fix meaningful problems.
+
+Move forward when the milestone works.
+
+### Protect user data
+
+Never use destructive resets as routine troubleshooting.
+
+Preserve projects, settings, models and conversation history.
+
+### Be honest
+
+Never report a feature as complete because its code exists.
+
+A feature is complete only when the user-facing workflow actually works.
+
+Clearly identify incomplete functionality and genuine blockers.
+
+### No premature feature expansion
+
+Do not add new features while essential functionality is broken.
+
+Prioritise capabilities needed to deliver a complete working product.
+
+### Windows verification
+
+The target environment is Windows 11.
+
+Verify Windows-specific functionality on Windows.
+
+Do not treat successful testing on another operating system as proof that a Windows feature works.
+
+### Logging from day one
+
+Application logging is a core development requirement.
+
+Implement the central logging service during the first milestone.
+
+Use it throughout development and integrate it into each major component as that component is built.
+
+Do not postpone logging until the application is nearly complete.
+
+Do not add logging by unnecessarily rewriting working application components.
+
+Keep logging independent of core business logic wherever practical.
+
+### Keep the project shareable
+
+The complete compressed source project must remain below the 30 MB upload limit, with a preferred target below 20 MB.
+
+Check the actual ZIP size periodically.
+
+Do not solve this by omitting required source files.
+
+Instead, avoid including downloaded dependencies, models, caches, virtual environments and generated build files.
+
+The user must always be able to create one complete source ZIP and upload it to Claude.
+
+## 29. DEVELOPMENT MILESTONES
+
+Build in practical, usable milestones.
+
+Each milestone must leave the application in a working state.
+
+### MILESTONE 1 — Python Desktop Application and Real AI Chat
+
+Deliver:
+
+- Original Windows desktop application.
+- Python 3 application foundation.
+- PySide6 desktop interface.
+- Finished dark interface.
+- Sidebar and navigation.
+- llama.cpp integration.
+- Local GGUF model selection.
+- CPU inference by default.
+- Optional GPU backend support.
+- CPU/GPU backend selection.
+- Streaming responses.
+- Conversation history.
+- Basic performance measurements.
+- Basic model settings.
+- File attachment foundation.
+- Basic persistent local storage.
+- Central application logging service.
+- Automatic log directory creation.
+- Timestamped rotating log files.
+- Standard logging levels.
+- Exception and traceback recording.
+- Logging integration with the application, interface, storage and inference components.
+- Open Logs Folder option in Settings.
+
+The user must be able to launch the application, load a local model and have a real conversation.
+
+Logging must already be working during this first milestone.
+
+### MILESTONE 2 — Model Controls and Custom Assistants
+
+Deliver:
+
+- Advanced model settings.
+- Context size controls.
+- Thread controls.
+- Sampling controls.
+- GPU layer configuration.
+- Model-specific settings.
+- Custom assistant creation.
+- Assistant editing and duplication.
+- Assistant selection in chat.
+- Persistent assistant profiles.
+- Project default assistant profiles.
+- Thinking/Reasoning Auto, On and Off controls.
+- Model-specific reasoning support.
+
+The user must be able to use the same model with different assistant profiles and change its behaviour without manually rewriting instructions.
+
+### MILESTONE 3 — Complete Chat Understanding
+
+Deliver:
+
+- File attachments.
+- Multiple attachments.
+- Document reading.
+- Image attachments.
+- Image understanding.
+- OCR and text transcription.
+- Screenshot analysis.
+- Link sharing.
+- Website reading.
+- Autonomous web research.
+- Source references.
+- Follow-up questions about attachments, images and links.
+
+The user must be able to attach a document, upload a photograph, paste a website link and receive meaningful answers.
+
+### MILESTONE 4 — Projects and Coding
+
+Deliver:
+
+- Project creation.
+- Project management.
+- File operations.
+- Code generation.
+- Inline code artifacts.
+- File editing.
+- Project history.
+- Reusable Python environments.
+
+The AI must create and modify real project files.
+
+### MILESTONE 5 — Execution and Automatic Correction
+
+Deliver:
+
+- Windows command execution.
+- Application launching.
+- Test execution.
+- Error capture.
+- Error diagnosis.
+- Automatic correction.
+- Retesting.
+- Live activity monitoring.
+
+The AI must be able to run a real application and correct a deliberately introduced error.
+
+### MILESTONE 6 — AI Development Team
+
+Deliver:
+
+- AI Team Mode ON/OFF.
+- Single-Agent Mode.
+- Manager.
+- Developer.
+- Tester.
+- Fixer.
+- Reviewer.
+- Sequential orchestration.
+- Automatic development lifecycle.
+- Agent-to-agent communication.
+- Team Conversation view.
+- Persistent team activity history.
+
+The team must complete a development task without requiring separate user prompts for every role.
+
+### MILESTONE 7 — Preview and Export
+
+Deliver:
+
+- Integrated live preview.
+- Application interaction.
+- Automatic preview updates.
+- ZIP export.
+- Export verification.
+
+### MILESTONE 8 — Pause/Resume, Performance, Reliability and Release
+
+Deliver:
+
+- Persistent Pause/Resume Jobs.
+- Multiple independent paused jobs.
+- Job restoration after application restarts.
+- Job restoration after Windows restarts.
+- Reliable checkpoint recovery.
+- Complete performance monitoring.
+- Model comparison statistics.
+- CPU, RAM, GPU and VRAM monitoring.
+- CPU/GPU inference comparisons.
+- Windows stability improvements.
+- Data protection.
+- Error handling.
+- Usability improvements.
+- Release-ready Windows packaging.
+- Complete source ZIP generation and size verification.
+
+Do not move to the next milestone while the current milestone's essential workflow is broken.
+
+The architecture should account for persistent job state from the beginning, even though the full Pause/Resume interface will be implemented later.
+
+The logging system must remain active and integrated throughout every milestone.
+
+## 30. FIRST FULL DEMONSTRATION
+
+The first complete demonstration must be a small 2D browser-based space shooter game.
+
+The demonstration must prove that the application works end to end.
+
+The user should be able to:
+
+1. Open the desktop application.
+2. Load a local model.
+3. Select CPU or GPU inference where supported.
+4. Choose an assistant profile.
+5. Select the desired thinking mode.
+6. Ask the AI to create a space shooter game.
+7. Allow the AI to research relevant information if necessary.
+8. Watch development activity.
+9. See files being created.
+10. Inspect generated code inside the conversation.
+11. Run the application.
+12. Play the game in the integrated preview.
+13. Introduce a deliberate error.
+14. Allow the AI to detect the error.
+15. Allow the AI to diagnose and correct it.
+16. Watch the application being retested.
+17. Have the Reviewer verify the result in Team Mode.
+18. Export the completed project as a ZIP.
+19. Pause a separate development job.
+20. Close the application.
+21. Reopen the application.
+22. Find the paused job still available.
+23. Resume it and continue from its saved checkpoint.
+
+This must be a real demonstration on Windows 11.
+
+No simulated tool activity.
+
+No fake application previews.
+
+No fabricated test results.
+
+## 31. FINAL ACCEPTANCE CRITERIA
+
+The product is not complete merely because the desktop application launches.
+
+It must demonstrate:
+
+- Python 3 as the primary application language.
+- PySide6 desktop interface.
+- Reliable local inference through llama.cpp.
+- CPU inference as the default.
+- Optional GPU acceleration.
+- Manual CPU/GPU switching.
+- GPU layer offloading where supported.
+- A polished and usable desktop interface.
+- Working conversational chat.
+- Local GGUF model management.
+- Advanced model configuration.
+- Persistent custom assistant profiles.
+- Assistant switching within chat.
+- Functional Thinking/Reasoning Auto, On and Off controls.
+- Correct model-specific reasoning behaviour.
+- File attachments and document understanding.
+- Image understanding and OCR.
+- Website link reading and explanation.
+- Autonomous public internet research.
+- Real project creation and editing.
+- Inline code presentation.
+- Windows command execution.
+- Real application launching.
+- Error detection and correction.
+- Automatic testing and retesting.
+- Functional Single-Agent Mode.
+- Functional AI Team Mode.
+- Genuine sequential worker orchestration.
+- Real agent communication.
+- Live activity monitoring.
+- Integrated application preview.
+- Reusable Python environments.
+- Accurate performance measurements.
+- CPU, RAM, GPU and VRAM monitoring.
+- ZIP project export.
+- Persistent Pause/Resume Jobs.
+- Recovery after application closure.
+- Recovery after Windows restart.
+- Data protection and recovery.
+- Central application logging system.
+- Timestamped rotating log files.
+- Useful error and exception logging with full tracebacks.
+- Logging integrated into all major application components.
+- An accessible Open Logs Folder option.
+- No sensitive information exposed in logs.
+- Stable Windows 11 operation.
+- A complete source ZIP below 30 MB.
+
+The user must be able to operate the application without understanding its internal architecture.
+
+## 32. YOUR FIRST TASK
+
+Start by independently understanding the entire product specification.
+
+Then:
+
+1. Evaluate suitable Python desktop technologies and libraries.
+2. Confirm the Python 3 and PySide6 architecture.
+3. Evaluate practical llama.cpp integration options.
+4. Evaluate available inference backends for the target hardware.
+5. Select a practical architecture.
+6. Identify important technical limitations.
+7. Plan how persistent job state will work.
+8. Design a simple central application logging service that will be implemented in the first milestone.
+9. Decide where logs will be stored and how log rotation will work.
+10. Plan how the logging service will be made available to all major application components.
+11. Plan how the complete source project will remain below the upload limit.
+12. Explain your choices briefly and clearly.
+13. Begin implementing the first working milestone.
+
+Do not spend days producing architecture documents.
+
+Do not build every subsystem before delivering the first working application.
+
+Deliver the first usable milestone as quickly as reasonably possible.
+
+Keep the user informed about meaningful progress, but do not overwhelm them with infrastructure reports.
+
+The priority is a working product.
+
+## FINAL PRODUCT PRINCIPLE
+
+Build something original.
+
+Use Python as the foundation.
+
+Think independently.
+
+Make sensible decisions.
+
+Keep the experience simple.
+
+Make the underlying capabilities powerful.
+
+The user should be able to talk naturally with the AI, share files, photographs and links, ask questions, research information, build applications, run them, fix errors and export completed projects.
+
+The user should be able to switch models, configure inference, use different assistant profiles and control reasoning behaviour without unnecessary technical complexity.
+
+The application must have reliable logging so that problems can be diagnosed without guesswork.
+
+The user must also be able to pause a job, close the application, return days later and continue exactly where the work stopped.
+
+The complete source project must remain easy to share with Claude as one ZIP file.
+
+The ultimate test is not how impressive the architecture looks.
+
+The ultimate test is whether the application genuinely works and makes the user's life easier.
