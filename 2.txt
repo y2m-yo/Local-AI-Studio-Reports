@@ -1,0 +1,501 @@
+HEARTH 0.1.1 — INDEPENDENT TECHNICAL AUDIT
+Audit date: 2027-01-02
+Artifact: Hearth-source(1).zip (reported release: 0.1.1)
+Audit mode: source inspection plus tests executable in the available Linux environment
+
+======================================================================
+1. EXECUTIVE SUMMARY
+======================================================================
+
+Overall verdict: ACCEPT WITH CONDITIONS.
+
+The submitted archive is structurally valid and contains a coherent, relatively small Python/PySide6 application. The implementation has a credible persistent-install design: application files, a reusable virtual environment, llama.cpp engines, models, SQLite data and logs are separated under the Hearth data directory. Normal launch is designed not to install packages or download the engine. Source inspection supports CPU-first operation: CPU is the default backend, and the CPU launch arguments explicitly request --device none and --gpu-layers 0.
+
+The implementation is materially more complete than a UI-only prototype. Installer and runtime tests that do not require Qt ran successfully: 17 passed. Those tests exercise the actual installer against a local fake GitHub service and exercise setup/repair logic with selected slow operations mocked.
+
+Acceptance is conditional because the central product requirement—useful, meaningful CPU inference on the target Windows 11 computer—has not been demonstrated by this audit. Windows runtime behavior is explicitly unverified in the supplied project documentation. The full pytest suite could not be collected because PySide6 is absent from the audit environment, and dependency installation could not be completed because this environment had no DNS/network access. No actual llama.cpp engine or real useful GGUF inference run was performed here. A random-weight test model, if used by the developer, would demonstrate protocol integration only, not useful language generation.
+
+The main source-level concerns are:
+- Runtime environment rebuilding is not fully transactional if venv creation fails after the old venv has been renamed.
+- Engine health checks detect missing files and size changes, not same-size corruption; this limitation is accurately described in code, but should not be mistaken for cryptographic installed-file integrity.
+- Published SHA-256 is checked when GitHub supplies it, but an engine asset without a published digest is still accepted as size-checked and explicitly unverified.
+- The 25-second forced process exit is a deliberate last resort, but can abandon in-flight work and does not centrally track every possible child process spawned by every worker operation.
+
+No evidence supports rejecting the whole milestone on architecture or code-quality grounds. Before final acceptance, run the documented Windows 11 checklist and demonstrate a useful real GGUF CPU chat on the specified i7-8700 / 24 GB machine.
+
+======================================================================
+2. ZIP INTEGRITY AND COMPLETENESS
+======================================================================
+
+PASS — Archive integrity.
+- File: Hearth-source(1).zip
+- Size: 61,357 bytes (approximately 0.0585 MiB; consistent with the reported ~0.06 MB).
+- SHA-256: d859cd1327e8b266c56024984d79907c4498a5df23257db841a2061b262a1974
+- ZIP test: Python zipfile.testzip() returned None; no corrupt member detected.
+- Entries: 44 files; 151,584 uncompressed bytes.
+- All entries are under one top-level Hearth/ directory.
+
+Included: Python package, PySide6 UI, setup/run/repair/build batch files, requirements files, logo asset, bootstrap tool, README, CLAUDE notes, and unit/smoke tests.
+
+Not included: .venv, Python binaries, llama.cpp engine binaries, GGUF models, generated logs, cache folders, or compiled distribution. This is appropriate for a source archive and keeps the ZIP small.
+
+The source ZIP does not contain a separate developer implementation report, release manifest, test-results transcript, or Windows execution evidence. The archive itself does not provide cryptographic signing or a detached release checksum; the SHA-256 above is calculated by this audit for the submitted bytes.
+
+PASS — Sufficient source completeness to continue development. Another developer can identify the entry points and installation procedure from README.md and the source tree. Windows execution and real engine downloads still need verification.
+
+======================================================================
+3. ARCHITECTURE AND CODE QUALITY
+======================================================================
+
+PARTIAL — The architecture has sensible separation:
+- hearth/ui/: Qt presentation and UI orchestration.
+- hearth/engine.py: llama-server process lifecycle and arguments.
+- hearth/chat.py: OpenAI-compatible HTTP/SSE generation.
+- hearth/installer.py: release lookup, download, checksum, extraction and staged engine swap.
+- hearth/runtime.py and tools/bootstrap.py: system-Python installation and repair.
+- hearth/storage.py: SQLite persistence.
+- hearth/logs.py: centralized queued rotating logging.
+- hearth/paths.py: persistent data path policy.
+
+No circular import failure was observed in the testable modules. installer.py imports engine.py; engine.py imports installer lazily in Server.start(), which avoids an eager circular import. Non-UI modules do not import Qt in the reviewed paths.
+
+The project is small and readable. There is some orchestration concentration in main_window.py, but no evidence here that a rewrite is warranted. MainWindow owns several workflows and lifecycle concerns; this is a maintainability pressure rather than a demonstrated blocker.
+
+The app uses a file lock to prevent concurrent instances and to prevent setup/repair while the GUI is open (hearth/instance.py:7-28; hearth/runtime.py:211-214). This is a useful safety measure.
+
+Potential weakness: Storage uses a single sqlite3 connection with check_same_thread=False and an RLock (hearth/storage.py:28-50). The lock serializes calls made through the Storage methods. This is acceptable for the present small app, but direct connection use outside those methods would bypass serialization. No such bypass was identified in the reviewed application code.
+
+======================================================================
+4. PERSISTENT INSTALLATION AND ENVIRONMENT REUSE
+======================================================================
+
+PARTIAL — The persistent one-time installation design is implemented in source.
+
+Evidence:
+- hearth/paths.py:7-22 chooses %LOCALAPPDATA%\\Hearth on Windows and creates subdirectories.
+- hearth/runtime.py:47-60 defines app/, runtime/venv and runtime/install.json.
+- hearth/runtime.py:216-246 creates the runtime, installs packages when needed, copies app files, records installation state and creates shortcuts.
+- hearth/runtime.py:78-80 hashes normalized requirements.
+- hearth/runtime.py:234-240 installs packages only for a new environment or a changed requirements hash.
+- hearth/runtime.py:160-189 stages application files in app.new and swaps them into app while retaining/restoring the old application on a failed rename.
+- run.bat:4-11 launches the installed venv's pythonw and does not invoke pip or download anything.
+- launch.py:1 describes normal start as non-installing/non-downloading; launch.py:13-27 imports the installed dependencies and launches the GUI.
+- README.md:22-34 documents the intended separation.
+
+Subsequent setup should reuse the existing venv and skip pip if the requirements hash is unchanged. The mocked test tests/test_runtime.py::test_second_setup_reuses_environment confirms that intended branch. It is not a full real Windows setup test.
+
+Offline relaunch is plausible from source: the GUI's normal start path does not call the installer or network download; llama-server is started locally with --offline (hearth/engine.py:80-90). Actual offline launch was not run in this audit.
+
+Data separation is good: app/, runtime/, engines/, models/, logs/, hearth.db are distinct. Conversations and settings are in SQLite; models are not copied or deleted by setup/repair.
+
+Finding R-1 — MEDIUM — Venv rebuild is not transactionally recoverable if creation fails.
+Location: hearth/runtime.py:129-146, especially lines 134-145; called from repair() at lines 259-270.
+Status: Confirmed source-level weakness.
+The old venv is renamed to venv.old before the new venv is created. If `python -m venv` fails, `_create_venv()` raises without restoring venv.old to venv. The old environment remains on disk, but the expected active venv path is absent and launch remains broken until a later manual/retry repair. The operation is not destructive to user data, but it is not an atomic repair and the claimed “repair only what is necessary” recovery is weaker than it should be.
+Correction: on venv creation failure, restore venv.old to venv when possible; preferably create a sibling venv.new, validate it, then swap only after successful creation and dependency installation. Keep rollback logic for pip failure too.
+
+Finding R-2 — LOW/MEDIUM — install record is written after app copy, so an interrupted first install can cause package reinstallation on retry.
+Location: hearth/runtime.py:241-244.
+Status: Confirmed behavior from source; operational impact limited.
+If package installation succeeds but app copy or record write fails, the venv can exist without a valid install record. A subsequent setup sees the requirements hash as different/missing and may run pip install again. This is recoverable and does not affect subsequent normal launches after a successful setup.
+Correction: persist a staged install state or independently detect the installed requirements set before reinstalling; do not overcomplicate unless observed in practice.
+
+======================================================================
+5. ENVIRONMENT REPAIR AND UPDATE SAFETY
+======================================================================
+
+PARTIAL — Repair logic is targeted for ordinary package damage.
+
+Evidence:
+- runtime.check() verifies that the venv interpreter starts and imports PySide6.QtCore, QtGui, QtWidgets, QtSvg and psutil (runtime.py:103-117).
+- repair() asks for confirmation, rebuilds the environment only if the interpreter/environment itself is broken, otherwise force-reinstalls only identified package(s) (runtime.py:249-280).
+- PySide6-Essentials repair also reinstalls the matching shiboken6 version (runtime.py:271-276).
+- The code explicitly avoids touching models, engines and user data during Python repair (runtime.py:249-250).
+- Application update copies application files independently from the venv (runtime.py:160-189, 241-244).
+- `test_failed_program_update_keeps_old_copy` tests app-file rollback.
+
+The environment update is separate from app-file update: unchanged requirements do not trigger pip; changed requirements trigger pip install into the existing environment. That is the correct basic design for updates without unnecessary venv recreation.
+
+Limitations:
+- A full environment rebuild necessarily recreates the venv, but user data and model/engine folders are outside it.
+- Repair health checks are intentionally shallow: importability is checked, not every package file or every application feature.
+- An installed engine is only reported by bootstrap; repair does not repair it automatically. README correctly directs the user to Settings > Download engine.
+- Setup/repair require system Python and internet if dependencies must be installed; there is no offline installer.
+
+======================================================================
+6. BACKGROUND WORKER LIFECYCLE AND SHUTDOWN
+======================================================================
+
+PARTIAL — The lifecycle is substantially addressed in source.
+
+Evidence:
+- ui/workers.py:10-49 defines QThread Task with cancellation event and optional cancellation callback.
+- ui/workers.py:52-90 tracks active tasks; tasks are removed only on QThread.finished.
+- MainWindow creates one Tasks owner (main_window.py:43).
+- MainWindow.closeEvent stops timers, disables the UI, sets a 25-second deadline and cancels all tracked tasks (main_window.py:438-456).
+- _finish_close waits until the task list is empty before stopping llama-server and closing SQLite (main_window.py:458-468).
+- Generation cancellation shuts down the active socket (chat.py:42-49); engine cancellation sets an event and stops the server.
+- Server.stop() terminates then kills the engine process with bounded waits (engine.py:227-243).
+- On Windows, `_tie_to_parent()` attempts to assign llama-server to a Job Object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE (engine.py:248-278), providing a crash-cleanup fallback if assignment succeeds.
+
+25-second behavior:
+- At deadline, `_force_exit()` logs the active task names, calls server.stop(), shuts down logging and invokes os._exit(1) (main_window.py:470-476).
+- This does not stop the QThread. It terminates the entire Hearth process to avoid destroying a still-running QThread, which is a defensible last-resort response to Qt's QThread destruction failure.
+- Process exit closes SQLite handles; SQLite WAL journaling is crash-resilient for database integrity, but the last in-flight operation may not complete. This is not equivalent to a graceful close and may lose the unfinished assistant reply or current task result.
+- `server.stop()` handles the tracked llama-server child process. The Windows Job Object is an additional safeguard, but `_tie_to_parent` logs and continues if assignment fails.
+- Not every child process spawned by all worker functions is centrally registered with a common process supervisor. For example, installer._check_runs() calls subprocess.run(... timeout=60) (installer.py:154-163) without a cancellation event or a link to the app's process supervisor. If this check is hung when the 25-second UI deadline expires, os._exit can occur before subprocess.run's 60-second timeout has killed the child. This is a narrow but real orphan-process risk under a hung engine binary.
+
+Finding W-1 — MEDIUM — Forced shutdown can abandon a worker and potentially an untracked child process.
+Location: main_window.py:470-476; installer.py:154-163.
+Status: Confirmed architectural limitation; orphan requires the engine `--version` child to remain stuck beyond the shutdown deadline.
+Why it matters: 25-second shutdown is not graceful cancellation. The current test suite's stuck-worker test uses a pure sleeping Python task; it does not prove that every child process from every worker is terminated. Installer `_check_runs` has a 60-second subprocess timeout, longer than the GUI's 25-second deadline, and is not connected to task cancellation.
+Correction: use Popen for the version probe, retain its process handle, poll/check cancellation, and terminate/kill it during cancellation. Consider a single process supervisor or Windows Job Object for every worker-spawned child, not only llama-server. Keep forced process exit as the final fallback.
+
+Other shutdown risks:
+- A forced os._exit can discard in-memory UI state and an unfinished message; it should remain a rare final fallback.
+- The task cancellation callback is best-effort; a callback exception is logged but does not terminate the worker (workers.py:24-34).
+- Task.run catches Exception rather than BaseException. Ordinary operational exceptions are handled; unusual BaseException subclasses are not converted into task.failed, though QThread still exits.
+
+Nine reported shutdown scenarios are defined in tests/smoke_shutdown.py:15-16:
+1 idle
+2 engine-install
+3 load-real
+4 load-never-ready
+5 load-immediately
+6 gpu-listing-hangs
+7 generating
+8 server-stopping
+9 stuck-worker
+
+The test harness uses a real QApplication and MainWindow in a child process, real QThreads, and SQLite integrity/process-leak checks (smoke_shutdown.py:19-29, 85-129). It mixes actual engine execution (`load-real`, using the caller-supplied engine/model) with stand-in server processes and a fake local release server (`fakes.py`, smoke_shutdown.py:40-60). `engine-install` uses mocked/local GitHub HTTP rather than the real GitHub download. `stuck-worker` is a synthetic sleep task and reduces the deadline to two seconds (lines 77-80).
+
+These are meaningful integration-style tests, but the test source is not evidence that the developer actually executed them in this delivery. They were not run in this audit because PySide6 and a real llama-server/model were unavailable.
+
+======================================================================
+7. LLAMA.CPP INTEGRATION
+======================================================================
+
+PARTIAL — Integration structure is present and reasonably complete.
+
+Evidence:
+- Engine lookup and backend mapping: engine.py:23-50.
+- CPU/GPU argument construction: engine.py:80-90.
+- Server process start, health polling, /props query and load timeout: engine.py:129-208.
+- Output drain and bounded log filtering: engine.py:210-215.
+- Authenticated local HTTP requests use a random bearer key and loopback host: engine.py:149-162, 217-222.
+- Stop/terminate/kill: engine.py:224-243.
+- Streaming chat uses `/v1/chat/completions`, SSE parsing and cancellation by socket shutdown: chat.py:34-111.
+- Model unload/reload is implemented through Server.stop() before the next start.
+
+The selected server port is obtained by binding a temporary loopback socket and then closing it before Popen (engine.py:93-97). There is a small time-of-check/time-of-use race in which another local process could bind that port before llama-server does. This is a common low-level race; server readiness failure will surface, but a retry strategy would make startup more robust.
+
+CPU thread configuration is passed only when the user chooses a nonzero thread count (engine.py:84-85). Zero means llama.cpp's automatic default. The UI shows the physical core count as guidance; it does not set a hard default of six threads. README recommends six threads for the target machine (README.md:55-59). This is reasonable but target performance remains unmeasured.
+
+Streaming stop uses socket.shutdown() to interrupt a blocked response read (chat.py:42-49, 51-111). This is better than merely setting a boolean. The HTTP timeout is one hour; a socket already assigned to the Generation object can be shut down by Stop. The initial connect occurs before `_socket` is assigned, so cancellation during a pathological blocked connect cannot interrupt that connect immediately; loopback connect is normally immediate, so this is a low-probability edge case.
+
+======================================================================
+8. CPU INFERENCE ASSESSMENT
+======================================================================
+
+PARTIAL — CPU-first configuration is verified from source; meaningful CPU inference is NOT VERIFIED.
+
+Strong evidence:
+- UI backend choices are ordered with CPU first and storage defaults to "cpu" (main_window.py:50-51, 113-114).
+- `build_args()` explicitly passes `--device none --gpu-layers 0` for backend cpu (engine.py:80-90).
+- GPU device enumeration is skipped entirely for CPU (engine.py:146).
+- CPU backend selection does not depend on CUDA/Vulkan detection.
+- The UI offers a GPU failure fallback to CPU (main_window.py:592-596).
+- The README instructs users to download the CPU engine first (README.md:10-15).
+
+This is good evidence that CPU operation is the intended default and does not request GPU offload. It is not proof that the CPU asset installs and runs correctly on Windows or that a real model generates useful language.
+
+No actual target hardware was available. No real useful GGUF inference was run in this audit. No benchmark, tokens/sec, time-to-first-token or RAM consumption result is claimed.
+
+A tiny random-weight GGUF can validate file parsing, engine loading, API protocol and token streaming, but random weights do not establish semantic language generation. If Claude's only test model was random-weight, mark meaningful inference as unverified.
+
+Target assessment (inference only, not benchmark): an i7-8700 with 24 GB RAM is a plausible CPU host for quantized small/medium GGUF models, but model size, quantization, context length and memory headroom matter. README's suggestion of 3B-9B Q4_K_M and six CPU threads is a starting point, not verified performance evidence. Avoid promising 9B interactive performance until measured on the target PC.
+
+GPU is optional for Milestone 1. No GTX 970/CUDA/Vulkan compatibility verdict is made and no GPU testing was performed.
+
+======================================================================
+9. ENGINE INSTALLATION AND INTEGRITY
+======================================================================
+
+PARTIAL — Strong staged installation design; real GitHub release path and Windows execution unverified.
+
+Evidence:
+- PINNED = "b13865" (installer.py:23-25).
+- GitHub API request is for `/releases/tags/{PINNED}`; no silent latest-release selection (installer.py:56-68).
+- Asset patterns distinguish Windows x64 CPU, Vulkan x64 and CUDA 12.x x64. CUDA 13 is excluded (installer.py:28-33, test_installer.py/test_cuda_asset_is_version_12).
+- Download checks actual byte count against GitHub asset size (installer.py:83-99).
+- SHA-256 is calculated. If API `digest` starts with sha256:, it is compared; mismatch fails. If no digest is published, download is accepted but marked unverified (installer.py:100-110).
+- ZIP traversal check resolves every member under the staging root (installer.py:71-81).
+- The extracted engine is probed with `llama-server --version` before swap (installer.py:154-164).
+- Staged `.new` directory, `.old` backup and recovery logic protect the previous engine from ordinary download/extract/probe/swap failures (installer.py:139-186, 189-234).
+
+Checksum discrepancy:
+- Download verification is cryptographic only when the GitHub API returns a SHA-256 digest. If it does not, the asset is accepted after a size check and explicitly reported as unverified. This is not equivalent to checksum verification.
+- The manifest stores the downloaded asset SHA-256 and checksum_verified flag (installer.py:100-110, 216-219).
+- The installed file inventory stores sizes only (installer.py:209, 120-124). `damaged_files()` detects missing files and changed file sizes, but not same-size byte changes. It also does not detect unexpected extra files. The manifest itself is not included in the `files` inventory because the inventory is made before the manifest is written.
+- Thus, the source accurately detects some forms of damage but does not cryptographically validate installed binaries after installation.
+
+Finding E-1 — MEDIUM — Installed engine health check is size-only, not content integrity.
+Location: installer.py:120-124 and 209-219.
+Status: Confirmed.
+Why it matters: A modified or corrupted DLL/EXE that retains its original length passes `damaged_files()`. A file-size manifest is useful for accidental truncation/deletion detection, not tamper or bit-rot integrity assurance.
+Correction: store SHA-256 for every extracted installed file and recompute on health check (or at least hash executable and runtime DLLs). Include manifest schema/version and validate that manifest paths are relative and contained. Consider extra-file reporting separately.
+
+Finding E-2 — MEDIUM — An asset without an authoritative published digest is accepted as unverified.
+Location: installer.py:100-109, 134-136.
+Status: Confirmed behavior; not hidden from the user.
+Why it matters: the engine can be installed even if GitHub does not publish a digest. TLS protects the download in transit, but the app cannot independently establish the downloaded bytes match a release checksum. The UI correctly says checksum NOT verified.
+Correction: decide explicitly whether this is acceptable. For a security-sensitive installer, fail closed unless a trusted digest/signature is available; alternatively ship a separately maintained pinned digest sourced through a trusted release process.
+
+ZIP extraction notes:
+- The path containment check addresses classic `../` traversal.
+- No explicit decompressed-size/entry-count limit exists. The asset is obtained from a trusted GitHub release and checked against declared compressed size, so this is not a demonstrated vulnerability, but a compromised or malformed release archive could consume excessive disk space.
+- No actual b13865 download or checksum verification against GitHub was performed in this audit.
+
+======================================================================
+10. WINDOWS 11 COMPATIBILITY
+======================================================================
+
+NOT VERIFIED — No Windows execution was available in this audit, and README.md:61-77 explicitly states that the checklist has not been run on Windows.
+
+Source-level support:
+- setup.bat and repair.bat require the `py` launcher and reject Python below 3.11.
+- runtime.check_python rejects Microsoft Store Python based on WindowsApps path (runtime.py:37-44).
+- runtime.py uses LOCALAPPDATA through paths.py, Windows venv Scripts paths, PowerShell COM shortcut creation, and CREATE_NO_WINDOW flags.
+- engine.py uses llama-server.exe on Windows and contains a Windows Job Object implementation.
+- setup/run/repair scripts propagate exit codes and provide failure messages.
+
+The source does not demonstrate actual behavior of msvcrt locking, COM shortcut creation, Windows directory rename semantics, Windows Job Object assignment, Windows engine DLL loading, antivirus/SmartScreen interactions, or the PySide6 GUI on Windows 11.
+
+One platform compatibility point to validate: the installer probes `llama-server.exe --version` in a temporary extracted folder. This checks that the binary can start, but does not prove that the engine can load a model or that all runtime DLLs needed for inference are present.
+
+Classification:
+- Verified through actual Windows execution: none.
+- Supported by source inspection only: Python checks, path layout, batch scripts, shortcut logic, process/Job Object logic, CPU command-line arguments.
+- Not verified: all actual Windows 11 runtime behavior, real engine download and launch, shortcuts, shutdown, offline operation, and build.
+
+======================================================================
+11. GUI AND VISUAL ASSESSMENT
+======================================================================
+
+PARTIAL — GUI source is present; no genuine screenshot or GUI execution was available.
+
+Source inspection confirms:
+- Dark charcoal palette and muted teal/gold accents (ui/theme.py:5-7).
+- Main window uses a 260 px fixed sidebar and a stacked main content area (ui/main_window.py:59-92).
+- Chat page, settings page, model selection, recent conversations, message display, code blocks, copy controls and composer are implemented.
+- Markdown display uses Qt's Markdown support with HTML disabled and no external resource loading (ui/widgets.py:48-75).
+- Code blocks have a dedicated monospace presentation and copy button (widgets.py:85-110).
+- Font defaults include chat 16 px, sidebar 14 px, general 13 px, input 16 px and code 14 px (theme.py:3); settings save font values and emit immediate stylesheet updates (settings_page.py:105-127; main_window.py:122-123).
+- Settings are stored in SQLite and reloaded at startup (settings_page.py:105-127; main_window.py:116).
+
+Potential UX limitations:
+- Sidebar is fixed at 260 px rather than responsive; this may be acceptable at the default 1180x780 window size but should be tested at smaller sizes and Windows display scaling.
+- Some widgets have fixed heights (e.g. instructions field 90 px; thinking pane 180 px; code block max 30 lines), which may affect content-heavy use but are not necessarily defects.
+- The report cannot confirm actual clipping, scrolling, font rendering, DPI behavior or screenshot appearance because the GUI was not launched.
+
+No screenshot is supplied or claimed by this audit.
+
+======================================================================
+12. LOGGING AND PERFORMANCE MONITORING
+======================================================================
+
+PARTIAL — Logging and basic resource monitoring are implemented in source.
+
+Logging:
+- Centralized logger uses a queue handler/listener and rotating file handler (logs.py:53-72).
+- Rotation: 2 MiB with five backups (logs.py:17-18).
+- Logs under paths.sub("logs") (logs.py:49-50), hence under LOCALAPPDATA\\Hearth\\logs on Windows.
+- Python uncaught exception and thread exception hooks are installed (logs.py:74-82).
+- Tracebacks are preserved by custom queue handler (logs.py:43-47).
+- Redaction patterns cover bearer tokens, common API key/token/password/secret assignments, GitHub/Hugging Face-style tokens and URL credentials (logs.py:21-35).
+- Engine output is filtered to selected diagnostic lines and truncated to 300 characters (engine.py:26-27, 210-215).
+- README states prompts/file contents are not logged. The smoke GUI test checks that a sample prompt and file content do not appear in the log (tests/smoke_gui.py:91-94), but that test was not executed here.
+
+Limitations: regex redaction is not comprehensive for arbitrary secret formats; it is a safety layer, not a guarantee. The formatter redacts formatted text, but exception tracebacks may contain sensitive values embedded in arbitrary messages. The source avoids intentionally logging prompt/file contents, which is the more important control.
+
+Monitoring:
+- CPU utilization and RAM used/total are measured with psutil (monitor.py:12-15).
+- GPU/VRAM values are queried via nvidia-smi if available, in a worker (monitor.py:18-36; main_window.py:417-428).
+- llama.cpp response timing fields populate token count, generation tokens/sec and prompt tokens/sec (chat.py:89-94).
+- First-token and total generation time are measured by Hearth (chat.py:51-55, 84-86, 105-110).
+- Model loading time is measured (engine.py:154, 193-207).
+
+Not implemented or not evident: continuous CPU/RAM sampling during generation as a per-request metric; a separate prompt-processing duration independent of server timings; GPU metrics on non-NVIDIA GPUs. These are not necessary for basic milestone acceptance if basic performance monitoring is defined as the current measurements.
+
+======================================================================
+13. AUTOMATED TEST ASSESSMENT
+======================================================================
+
+Audit environment:
+- OS: Linux container, Python 3.13.5.
+- Initial `python -m pytest -q` failed during collection because PySide6 was not installed: ModuleNotFoundError: No module named 'PySide6' from tests/test_core.py importing hearth.ui.widgets.
+- Attempted dependency installation using requirements.txt and requirements-dev.txt. It failed because DNS/network access to the package index was unavailable; PySide6-Essentials could not be downloaded.
+- Executed `python -m pytest -q tests/test_installer.py tests/test_runtime.py`: 17 passed in 7.75 seconds.
+- Executed `python -m compileall -q .`: PASS for the extracted project Python files (syntax/bytecode compilation only; does not import Qt or validate runtime behavior).
+
+What the 17 passing tests actually cover:
+- Runtime tests mock venv creation, pip and package health checks; they test control flow, requirements-hash reuse, targeted repair, Python version/store checks, single-instance refusal, and app update rollback.
+- Installer tests use the actual installer code against a local fake GitHub HTTP service and a stand-in engine ZIP. They cover SHA-256 match/mismatch, missing digest state, truncated/bad archives, cancellation during download, active-engine protection, failed swap rollback and recovery.
+- Installer tests are skipped on Windows because the stand-in engine is a POSIX script (test_installer.py:10).
+
+Tests not run:
+- tests/test_core.py (blocked at collection by missing PySide6).
+- tests/smoke_gui.py (requires PySide6, real llama-server and a GGUF model).
+- tests/smoke_shutdown.py (requires PySide6, psutil, engine folder and model; source comments say Linux).
+- tests/smoke_install.py (requires real package installation, GUI and supplied engine/model; source comments say Linux).
+- No actual Windows tests.
+- No real GitHub b13865 asset download.
+- No real useful GGUF CPU inference.
+
+The nine shutdown scenarios are defined in source, but this audit has not independently reproduced the reported “nine passing” result. The presence of tests is not proof of their execution.
+
+======================================================================
+14. MASTER PROJECT REQUIREMENTS COMPLIANCE TABLE
+======================================================================
+
+Requirement                                      Audit status
+Python 3                                         PARTIAL — source requires >=3.11; runtime not tested on Windows
+PySide6 GUI                                      PARTIAL — implemented; tests blocked by missing PySide6
+llama.cpp integration                            PARTIAL — source implementation; real run not performed here
+GGUF support                                     PARTIAL — GGUF header reader/model selection present; real inference unverified
+Windows 11 target                                NOT VERIFIED — source-only review
+CPU inference by default                         PASS — CPU is default and explicit CPU args are set; actual useful inference unverified
+Optional GPU architecture                       PARTIAL — separated backend code exists; not required to test now
+Streaming chat                                   PARTIAL — SSE implementation and tests exist; not run in this audit
+Stop generation                                  PARTIAL — socket shutdown/cancel path implemented; not integration-tested here
+Conversation history                            PARTIAL — SQLite implementation and persistence unit test passed
+Model selection                                  PARTIAL — UI/source present; no GUI execution
+Per-model settings                               PARTIAL — model config storage and UI present; no GUI execution
+Basic performance monitoring                    PARTIAL — token/timing, CPU/RAM, GPU/VRAM mechanisms present
+Text and code attachments                        PARTIAL — text loader exists; Qt attachment UI not run
+Persistent installation                          PARTIAL — code and mocked tests support it; full install not run here
+Reusable environment                             PARTIAL — reuse branch test passed; full target run pending
+Offline relaunch                                  PARTIAL — source path is offline-capable; not executed here
+Centralized logging                               PARTIAL — queue/rotation/redaction implemented; GUI smoke not run
+Adjustable font sizes                             PARTIAL — settings persist and apply live in source; GUI not run
+Safe background worker shutdown                  PARTIAL — strong lifecycle design; nine integration scenarios not run here
+Reliable engine installation                      PARTIAL — installer tests passed against fake GitHub; real release/Windows pending
+Source ZIP complete and valid                     PASS — ZIP integrity and source inventory verified
+
+Later milestones (Team Mode, advanced image understanding, autonomous web research, live preview, full pause/resume): NOT APPLICABLE.
+
+======================================================================
+15. CONFIRMED DEFECTS / FINDINGS
+======================================================================
+
+F-1 / R-1 — MEDIUM — Non-transactional venv rebuild failure.
+File: hearth/runtime.py:129-146, 259-270.
+Confirmed source weakness. Old venv is moved aside before replacement creation; failed creation does not restore it. Correct with staged create/validate/swap and rollback.
+
+F-2 / W-1 — MEDIUM — 25-second forced exit may abandon worker subprocesses.
+Files: hearth/ui/main_window.py:470-476; hearth/installer.py:154-163.
+Confirmed lifecycle gap; orphan requires the 60-second `--version` child to hang beyond the 25-second shutdown deadline. Retain and cancel child process handles or use a process supervisor/job object for every worker subprocess.
+
+F-3 / E-1 — MEDIUM — Installed engine integrity check is size-only.
+File: hearth/installer.py:120-124, 209-219.
+Confirmed. Same-size modifications pass; extra files are not checked. Add per-file hashes for reliable post-install integrity.
+
+F-4 / E-2 — MEDIUM — Missing published checksum does not block engine installation.
+File: hearth/installer.py:100-109, 134-136.
+Confirmed and transparently surfaced as “checksum NOT verified”. Decide on fail-closed policy or maintain a separately trusted digest.
+
+F-5 / R-2 — LOW/MEDIUM — Missing install record after partial first install can cause package reinstall on retry.
+File: hearth/runtime.py:234-244.
+Confirmed. Not data-destructive; improve install-state recording if retries show this in practice.
+
+No CRITICAL defect was confirmed from the available source and tests.
+
+======================================================================
+16. POTENTIAL RISKS REQUIRING FURTHER INVESTIGATION
+======================================================================
+
+1. Windows Job Object setup may fail in some host/job nesting configurations. The code logs failure and continues (engine.py:266-278); confirm in Windows 11 Task Manager/process-kill testing.
+2. ZIP extraction has no explicit uncompressed-size or entry-count ceiling. Add defensive limits if threat model includes compromised release assets.
+3. Loopback port allocation has a small race between releasing the probe socket and starting llama-server (engine.py:93-97).
+4. Generation's HTTP connection timeout is 3600 seconds. Socket shutdown should interrupt active response reads, but test Stop at several phases (connect, request upload, response read).
+5. SQLite crash recovery should be validated after forced shutdown while a write is in progress. Current shutdown test checks integrity after synthetic stuck-worker exit, but this audit did not run it.
+6. Python architecture is not explicitly checked as 64-bit before selecting x64 engine assets. Pip will normally fail for incompatible PySide6 wheels, but a clearer architecture check would improve setup diagnostics.
+7. Size-only engine checks do not identify a changed same-length binary; see F-3.
+8. Redaction patterns cannot guarantee removal of every possible secret format; keep the no-prompt/no-file-content logging policy primary.
+
+======================================================================
+17. ITEMS REQUIRING ACTUAL WINDOWS 11 TESTING
+======================================================================
+
+Run on the target Windows 11 PC, not a Linux compatibility layer:
+
+1. Install Python 3.11+ from python.org with the py launcher; verify Store Python is rejected with a useful message.
+2. Run setup.bat from the extracted source ZIP. Verify persistent app/runtime/venv/install.json, engines/models/logs directories and shortcuts.
+3. Run setup.bat a second time. Confirm no venv recreation and no pip install when requirements are unchanged.
+4. Close Hearth, run setup with a changed application source but unchanged requirements. Confirm app files update and venv identity/package timestamps remain unchanged.
+5. Run repair.bat against one missing dependency and confirm only that package is reinstalled. Test a broken venv and preserve chats/models/engines.
+6. Download the actual pinned b13865 CPU asset from GitHub. Verify reported asset digest status and installed engine version.
+7. Disconnect the network. Relaunch Hearth, load a real instruct GGUF, exchange multiple messages, stop generation, unload/reload, and reopen conversation history.
+8. Use CPU backend explicitly; verify `--device none --gpu-layers 0` in the actual process command line or diagnostic evidence. Verify no CUDA/Vulkan dependency is required.
+9. Use a useful quantized GGUF model; record model name, quantization, context, CPU threads, RAM peak, time-to-first-token, prompt tok/s and generation tok/s. Do not substitute random-weight output for this test.
+10. Close during a real engine download, model load, active generation, and a deliberately stalled worker. Confirm no QThread warning, no orphan llama-server.exe, and SQLite integrity.
+11. Force-terminate Hearth while a model is loaded; confirm the Windows Job Object kills llama-server.exe. Also verify the log if Job Object assignment fails.
+12. Verify shortcut paths, LOCALAPPDATA paths, logs folder opening, display scaling, small-window scrolling, font changes and persistence.
+13. Run build_windows.bat only if standalone packaging is in scope; it is optional and currently unverified.
+
+======================================================================
+18. PRIORITIZED RECOMMENDATIONS
+======================================================================
+
+Priority 1 — Before calling Milestone 1 fully validated:
+- Complete the target Windows 11 CPU-only test with a real, useful GGUF model.
+- Run the nine shutdown scenarios on Windows or add Windows-specific equivalents, including a child-process stall during installer `_check_runs`.
+- Verify the actual pinned GitHub CPU release download and whether its API asset digest is present.
+
+Priority 2 — Correct reliability weaknesses:
+- Make venv replacement transactional and restore the old venv on create/pip failure.
+- Ensure all subprocesses launched by workers are tracked and cancellable; specifically make installer `_check_runs` cancellation-aware and bounded by the app shutdown budget.
+
+Priority 3 — Improve integrity assurance:
+- Hash installed engine files (at least EXE and required DLLs), not only file sizes.
+- Decide whether checksum absence should block installation. If not, retain a clear “unverified” state and avoid implying full integrity.
+- Consider extraction size/entry limits.
+
+Priority 4 — Minor polish:
+- Add explicit 64-bit Python check and clearer diagnostics.
+- Consider retrying a free port if llama-server cannot bind due to a race.
+- Validate small-window and high-DPI GUI layout.
+
+A major rewrite is not recommended. The current decomposition is understandable and adequate for this milestone.
+
+======================================================================
+19. FINAL MILESTONE 1 VERDICT
+======================================================================
+
+ACCEPT WITH CONDITIONS.
+
+Why not NOT ACCEPTED:
+- The source archive is valid and complete enough for continued development.
+- The persistent-install architecture and separation of user data/runtime/app/engine/models are present.
+- CPU is the explicit default path and requests zero GPU layers with device none.
+- The llama.cpp lifecycle, streaming, storage, installer staging and logging have substantive implementations.
+- 17 focused runtime/installer tests passed in this audit.
+- No critical source defect was established.
+
+Why not ACCEPT:
+- No Windows 11 execution evidence is available.
+- No useful real GGUF CPU inference has been demonstrated in this audit; the core functional requirement remains unverified.
+- The full Qt test suite and smoke/integration tests could not be run here.
+- The shutdown fallback and environment rebuild rollback weaknesses should be addressed or explicitly accepted after targeted testing.
+- Real GitHub engine asset download/checksum behavior remains unverified.
+
+Conditions to proceed:
+1. Do not represent CPU inference as fully verified until a real instruct GGUF has generated meaningful responses on the target i7-8700 Windows 11 machine.
+2. Complete the Windows checklist in Section 17, including offline relaunch and the shutdown cases.
+3. Correct or consciously accept F-1 through F-4, with special attention to the subprocess shutdown gap and engine integrity semantics.
+
+This is an independent source-based assessment of the supplied ZIP. It does not certify the unexecuted Windows behavior or rely on developer claims as proof.
+
+======================================================================
+END OF REPORT
+======================================================================
