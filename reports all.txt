@@ -1,0 +1,155 @@
+I'll build Milestone 1 first: a working Python/PySide6 chat app running on llama.cpp, with logging from the start, delivered as one source ZIP. I'll begin by checking what I can test here and which llama.cpp builds suit your GTX 970.
+
+The server source has what's needed for streaming, timings and the later thinking controls. The engine is compiling, and I'm writing the app while it builds. I'm calling it **Hearth**.
+
+Now the model for testing. I can't download a real one here, so I'll generate a tiny GGUF with random weights. It proves loading, streaming and stopping work, but its replies are gibberish.
+
+The full loop works against a real llama-server: load, attach, stream, stop, reopen and unload. The logs contain no message text. Now I'll check how it looks.
+
+Two visual bugs to fix: code blocks stretch far too tall, and the number-box arrows render broken. I also want to check that the speed readout under replies isn't clipped.
+
+Both bugs are fixed, and the speed readout shows in full. Last step is the setup scripts, docs and source ZIP.
+
+I've built the first milestone of **Hearth**, a local AI chat app in Python and PySide6, and `Hearth-source.zip` is the whole project at about 0.04 MB. I tested it on Linux against a real llama.cpp server, **not on Windows 11 or your GTX 970**.
+
+**To run it on your PC**
+1. Install Python 3.11 or newer from python.org.
+2. Unzip the project and double-click `setup.bat`, then `run.bat`.
+3. In Settings, choose **CPU** and press **Download engine**.
+4. In Chat, press **Add model…**, pick a `.gguf` file, then press **Load**. A 3B–9B model in Q4_K_M is a sensible start.
+
+**What works now:** streaming chat with Stop, saved history, per-model settings, text and code attachments, measured speed, adjustable text sizes and rotating logs.
+
+**Main choices**
+- **Engine:** Hearth runs the official `llama-server` as a separate background program, so a model crash shouldn't take the app down.
+- **GPU:** CPU is the default. For your card, the CUDA option fetches the CUDA 12 build, and Vulkan is the alternative.
+- **Data and logs:** both live in `%LOCALAPPDATA%\Hearth`. The database already has a place for paused jobs.
+- **Look:** it uses a dark charcoal layout with a sidebar and centred conversation, in its own style rather than as a replica of Claude Desktop.
+
+**Not verified yet**
+- The engine download from GitHub, which I couldn't reach from here.
+- GPU loading and the GPU and VRAM readings.
+- The `.bat` scripts, including `build_windows.bat`, which makes the version that runs without Python.
+- Real answers: my test model only produces gibberish.
+
+Assistant profiles and thinking controls come next, in Milestone 2. Projects, images, web research and team mode are later milestones and aren't built.
+
+Please try steps 1–4 first. If anything fails, go to Settings, press **Open Logs Folder**, and send me `hearth.log` with a note of what you clicked. If Hearth won't open at all, the log is in `%LOCALAPPDATA%\Hearth\logs`.
+
+I'll work through your list in order: the persistent install, then safe shutdown, then the engine installer and Windows scripts, with real tests for each where this Linux workspace allows. First I'm confirming the audit's findings and picking a llama.cpp release to pin.
+
+The pin will be `b13865`, the build tagged at llama.cpp's stable v1.3.0. I'll compile that exact version in the background so the tests run against it. Then the installer.
+
+Next, the part where setup has to refuse to touch a running Hearth. Then the engine installer: pinned release, manifest, safe swap and cancellation.
+
+26 tests pass. Now the shutdown scenarios you listed, each run as a real process so a Qt crash or a stray engine process would show up.
+
+All nine scenarios close cleanly. To check the audit's finding was real, and not just that my new code passes, I'll close the old version during an engine download.
+
+The old bug reproduces: closing version 0.1 during a download aborts with `QThread: Destroyed while thread is still running`. Now a real first install, relaunch, offline launch, damage and repair.
+
+Those two warnings are intentional, since those imports are there to detect damaged packages. Now the final full run, from a freshly unzipped copy of the new ZIP.
+
+I've made your corrections in **Hearth 0.1.1**: it now installs once and reuses that installation, and closing it mid-task no longer crashes in my tests. Everything was tested on Linux; **nothing has run on Windows 11 yet**.
+
+I reproduced the audit's crash in version 0.1: closing during an engine download aborted with `QThread: Destroyed while thread is still running`.
+
+## Corrections
+- **Persistent install:** `setup.bat` installs the program, Python environment and data folders under `%LOCALAPPDATA%\Hearth` and adds shortcuts. Normal launches install and download nothing.
+- **Repair:** the new `repair.bat` asks first, then fixes only the damaged part of the Python environment. For a damaged engine, it tells you to download it again.
+- **Shutdown:** every background job is tracked and can be cancelled. If one is still stuck after 25 seconds, Hearth logs its name and ends itself.
+- **Engine:** it downloads one fixed llama.cpp release (`b13865`), records version and checksum status, and keeps the old engine if an update fails.
+- **Scripts:** setup rejects Python older than 3.11 and the Microsoft Store edition. The build script reports failure properly.
+
+The main changes are in the new `runtime.py`, `instance.py`, `launch.py` and `tools/bootstrap.py`, plus reworked `installer.py`, `engine.py`, `workers.py` and `main_window.py`.
+
+## Tests
+| Test | Type | Result |
+|---|---|---|
+| 26 automated tests | Setup with venv and pip mocked; engine installer against a local fake GitHub; some source-level checks | Passed |
+| Install, relaunch, offline chat, damage, repair, update (14 checks) | Real venv, pip and llama.cpp `b13865`; update simulated by changing the version number | Passed |
+| Closing during 9 kinds of activity | Real app processes; some with stand-in engines or downloads | Passed |
+| Chat, attachment, Stop, reopen | Real app and engine, tiny random model | Passed |
+
+The tests also caught a bug where a missing package gave only a vague startup error. That's fixed.
+
+**Not tested:** Windows itself, the `.bat` files, shortcuts, the Windows process cleanup, the real GitHub download, GPU use, the `.exe` build and a real language model.
+
+## Remaining issues
+- I couldn't confirm that the `b13865` Windows downloads exist. If the engine download fails, send me the log.
+- Setup needs internet.
+- The engine damage check compares file sizes, not checksums.
+
+The ZIP is `Hearth-source.zip`, about 0.06 MB.
+
+## Your next steps on Windows 11
+1. Close any running Hearth.
+2. Install Python 3.11 or newer from python.org, if you haven't.
+3. Unzip into a **new** folder and double-click `setup.bat`. A `.venv` folder from version 0.1 is no longer used and can be deleted.
+4. Open Hearth from the Desktop shortcut.
+5. In Settings, download the **CPU** engine, even if you already had one. It should show `b13865, SHA-256 verified`.
+6. Add a model, load it and send a message.
+7. Close Hearth and check in Task Manager that no `llama-server.exe` remains.
+8. Turn the internet off, reopen Hearth and chat again.
+
+The README has the full checklist, including GPU and repair checks. If setup fails, send me `setup.log`; for anything else, `hearth.log`. Both are in `%LOCALAPPDATA%\Hearth\logs`. I haven't started Milestone 2.
+
+I'll check what survived the pause, then carry on: process handling next, then engine integrity, tests and the ZIP.
+
+The five failures are expected, since those tests still mock the old functions. I'm rewriting them around the new behaviour and adding coverage for every case on your list.
+
+That failure is a mistake in the test: the stalled-version-check scenario never created the "previous engine" it then looked for.
+
+Now the unmocked install test. I'm adding a real failed update, a real failed repair with no network, a real successful update through the copy, and an interrupted swap.
+
+All 20 install checks pass. Now the documentation, then the final ZIP, tested from a fresh unzip.
+
+The last check is the install test from that unzipped copy, plus the list of changed files.
+
+All the audit items are fixed in **Hearth 0.1.2** (`Hearth-source.zip`, 0.07 MB). The tests pass on Linux, but **nothing has been run on Windows 11**.
+
+## Fixes and how they work
+| Issue | Correction |
+|---|---|
+| A failed repair could leave no usable environment | Changes are made in `venv.new`, checked, swapped in and checked again. Any failure keeps or restores the old one. This also covers updates and single-package repairs. An interrupted swap is undone by `run.bat`, setup or repair. |
+| A child process could outlive Hearth | One helper now starts them all. On close, each is asked to stop, killed after 5 seconds if needed, and confirmed gone before its job finishes. |
+| Engine check compared sizes only | SHA-256 hashes of `llama-server` and its libraries are checked at startup and before each model load. The failing file is named. |
+| Unverified downloads installed without asking | Hearth names the file and asks first, defaulting to No. It never labels such a download verified. |
+| Archives had no limits | Size, file count, disk space and paths are checked, and unpacking can be cancelled. A new engine replaces the old only after all checks pass. |
+
+The pinned engine is still `b13865`.
+
+## Files changed
+- **New:** `hearth/process.py`, `tests/test_process.py`
+- **App:** `runtime.py`, `installer.py`, `engine.py`, `monitor.py`, `ui/main_window.py`, `ui/workers.py`, `__init__.py`
+- **Scripts and docs:** `run.bat`, `tools/bootstrap.py`, `README.md`, `CLAUDE.md`
+- **Tests:** `fakes.py`, `test_runtime.py`, `test_installer.py`, `smoke_shutdown.py`, `smoke_install.py`
+
+## Tests
+Added tests cover failed and successful environment replacement, cancelled and stalled processes, and corrupted, missing and unverified engine files.
+
+These were run from a freshly unzipped copy. `<engine>` was `/tmp/pbuild/bin`, llama.cpp `b13865` built here for Linux, and `<model>` was `/tmp/tiny.gguf`, a tiny random test model.
+
+| Command | What is real | Result |
+|---|---|---|
+| `python3 -m pytest -q -p no:cacheprovider tests` | Child processes and folders; venv, pip and GitHub are stand-ins | 56 passed |
+| `QT_QPA_PLATFORM=offscreen python3 tests/smoke_gui.py <engine> <model> /tmp` | App and engine | Passed |
+| `python3 tests/smoke_shutdown.py <engine> <model>` | App processes; some stand-in engines and downloads | 12 of 12 scenarios passed |
+| `python3 -u tests/smoke_install.py <engine> <model>` | venv, pip, engine, offline launch | 20 checks passed |
+| `python3 -m pyflakes hearth tools tests/*.py launch.py` | Code check | 2 warnings, both deliberate imports that detect damaged packages |
+
+## Remaining limitations
+- A "verified" download matches GitHub's own listed checksum. I have no independent one.
+- Engine hashes catch damage, but not someone who can edit both the files and the record.
+- Updates and repairs temporarily need disk space for a second environment.
+- After an interrupted swap, the Desktop shortcut won't work until you use `run.bat`.
+- Engines installed by earlier versions show **integrity NOT checked** until downloaded again.
+
+## Still needs Windows 11 testing
+- The `.bat` files, shortcuts and `.exe` build.
+- Replacing the environment by renaming folders, including antivirus or open-file locks.
+- Stopping processes and cleaning them up if Hearth is force-closed.
+- The real GitHub download; I haven't confirmed the `b13865` Windows files exist.
+- CPU inference with a real model.
+
+To update, close Hearth, unzip into a new folder and run `setup.bat`. Then download the **CPU** engine again to turn on hash checking. The README's checklist has new steps 13 and 14 for damaged-engine and failed-repair checks. I haven't started Milestone 2.
