@@ -1,0 +1,1253 @@
+# **Hearth Milestone 1 — Independent Technical Audit**
+
+Source inspection in progress
+
+**Audit scope:** Actual contents of `Hearth-source.zip`, implementation quality, Windows 11 readiness, architectural integrity, and compliance with the Milestone 1 requirements.
+
+**Evidence policy:** I will distinguish source-code evidence from functionality that would require execution. I will not treat documentation, developer claims, or interface labels as proof that a feature works.
+
+One limitation at the outset: I have received the source ZIP, but the developer's implementation report was not included as a separate accessible attachment. I will therefore audit the source independently rather than attribute claims to that report.
+
+## **1. Executive summary**
+
+# **38.54 KB**
+
+Actual ZIP size — comfortably below both size targets.
+
+# **34**
+
+Archive entries
+
+# **24**
+
+Python files
+
+# **9**
+
+Automated test functions
+
+Not verified
+
+Windows and actual inference
+
+### **Overall assessment**
+
+Hearth is a genuine implementation, not merely a graphical mockup or a collection of placeholder modules.
+
+The source contains a reasonably organized Python application with:
+
+- A PySide6 desktop interface.
+- SQLite conversation and configuration persistence.
+- A llama.cpp subprocess integration.
+- A streaming inference implementation.
+- Socket-based generation cancellation.
+- An engine downloader.
+- CPU, CUDA and Vulkan backend options.
+- Centralized rotating logging.
+- GGUF metadata inspection.
+- Text and code attachments.
+- Basic performance measurements.
+
+The separation between application interface, inference, storage, logging and engine management is generally sensible.
+
+However, there are important reasons why I would not yet certify this release as an accepted Windows 11 Milestone 1.
+
+**The most important concerns are:**
+
+1. Background-thread shutdown is incomplete. Closing Hearth during engine installation or certain loading operations can leave Qt worker threads running while their owning window is destroyed.
+2. The engine installer does not guarantee reproducible engine versions or cryptographic verification when GitHub does not supply a digest.
+3. The dependency installation process does not enforce the documented Python version.
+4. GPU compatibility is implemented as an attempted configuration, not demonstrated compatibility with the GTX 970.
+5. The automated tests could not execute in this audit environment because PySide6 was unavailable.
+6. No actual Windows 11 execution or real llama.cpp inference could be performed.
+
+My assessment is that the project has a credible foundation, but its operational reliability has not yet been established.
+
+## **2. ZIP contents and completeness**
+
+### **2.1 Archive verification**
+
+| Property                     | Result            |
+| ---------------------------- | ----------------- |
+| Filename                     | Hearth-source.zip |
+| Actual size                  | 38,539 bytes      |
+| Uncompressed size            | 93,223 bytes      |
+| Entries                      | 34                |
+| ZIP integrity                | PASS              |
+| Directory structure          | PASS              |
+| Unexpected binary payloads   | None found        |
+| Bundled model weights        | None              |
+| Bundled llama.cpp executable | None              |
+
+The archive passed Python's ZIP integrity test. No damaged entries were detected.
+
+SHA-256:
+
+```plaintext
+8424e68dc44996f4407b1cb6dd39e67ca9a2d812857490dcae2ef125ed9c5cdc
+```
+
+This digest identifies the exact archive inspected in this audit.
+
+### **2.2 Complete directory structure**
+
+```plaintext
+Hearth/
+│
+├── .gitignore
+├── CLAUDE.md
+├── README.md
+├── build_windows.bat
+├── make_source_zip.bat
+├── run.bat
+├── setup.bat
+├── main.py
+│
+├── requirements.txt
+├── requirements-dev.txt
+│
+├── assets/
+│   └── logo.svg
+│
+├── hearth/
+│   ├── __init__.py
+│   ├── attachments.py
+│   ├── chat.py
+│   ├── engine.py
+│   ├── gguf_info.py
+│   ├── installer.py
+│   ├── logs.py
+│   ├── monitor.py
+│   ├── paths.py
+│   ├── storage.py
+│   │
+│   └── ui/
+│       ├── __init__.py
+│       ├── app.py
+│       ├── chat_page.py
+│       ├── main_window.py
+│       ├── settings_page.py
+│       ├── theme.py
+│       ├── widgets.py
+│       └── workers.py
+│
+├── tests/
+│   ├── conftest.py
+│   ├── smoke_gui.py
+│   └── test_core.py
+│
+└── tools/
+    ├── make_source_zip.py
+    └── make_test_model.py
+```
+
+### **2.3 Positive findings**
+
+The archive contains the important source components.
+
+There is no evidence of unnecessary bundled model files, large caches, compiled Python files, or packaged third-party executables.
+
+The source ZIP generation script also explicitly excludes:
+
+- Virtual environments.
+- Model files.
+- Engine directories.
+- Databases.
+- Logs.
+- Compiled Python files.
+- Build and distribution directories.
+
+This is appropriate for a source-sharing package.
+
+### **2.4 Missing or incomplete packaging elements**
+
+Medium severity
+
+**Finding: The package is complete enough to inspect, but not fully reproducible.**
+
+Evidence:
+
+- `requirements.txt`
+- `requirements-dev.txt`
+- `setup.bat`
+- `hearth/installer.py`
+- `README.md`
+
+The dependency manifest uses minimum versions rather than a fully locked dependency set.
+
+For example:
+
+```plaintext
+PySide6-Essentials>=6.7,<7
+psutil>=5.9
+```
+
+This means two developers installing the same ZIP at different times might receive different dependency versions.
+
+The llama.cpp installer also downloads a release dynamically rather than selecting a fixed, recorded version.
+
+**Why it matters:** A developer cannot reliably reconstruct exactly the same environment later using only this archive.
+
+**Recommended action:** Introduce a reproducible dependency strategy and record the exact llama.cpp release and asset information used by each installation.
+
+### **2.5 Other missing elements**
+
+| Item                            | Assessment                    |
+| ------------------------------- | ----------------------------- |
+| Release manifest                | Missing                       |
+| Dependency lockfile             | Missing                       |
+| Build ID                        | Not independently established |
+| Source version                  | 0.1.0 in `hearth/__init__.py` |
+| README                          | Present                       |
+| Developer notes                 | Present                       |
+| Automated tests                 | Present                       |
+| License                         | Not included                  |
+| Developer implementation report | Not supplied separately       |
+
+The absence of a release manifest is not necessarily a Milestone 1 functional defect, but it makes formal release verification more difficult.
+
+**ZIP verdict:** PASS for size and archive integrity; PARTIAL for reproducibility and release documentation.
+
+## **3. Architecture assessment**
+
+### **3.1 Overall structure**
+
+The architecture is one of the stronger aspects of this implementation.
+
+The main responsibilities are divided reasonably well:
+
+| Component             | Responsibility                   | Assessment |
+| --------------------- | -------------------------------- | ---------- |
+| `ui/main_window.py`   | Application coordination         | PARTIAL    |
+| `ui/chat_page.py`     | Chat interface                   | PASS       |
+| `ui/settings_page.py` | Configuration interface          | PASS       |
+| `ui/widgets.py`       | Message rendering                | PASS       |
+| `ui/workers.py`       | Background operations            | PARTIAL    |
+| `engine.py`           | llama.cpp process management     | PARTIAL    |
+| `chat.py`             | Inference requests and streaming | PARTIAL    |
+| `installer.py`        | Engine downloading               | PARTIAL    |
+| `storage.py`          | SQLite persistence               | PASS       |
+| `logs.py`             | Central logging                  | PASS       |
+| `attachments.py`      | Text attachment handling         | PASS       |
+| `monitor.py`          | Hardware monitoring              | PARTIAL    |
+
+The non-UI modules do not depend on Qt, which is a good architectural decision.
+
+This separation should make later development easier.
+
+### **3.2 Important architectural concern: MainWindow is becoming the central controller**
+
+`hearth/ui/main_window.py` currently coordinates:
+
+- Model selection.
+- Model loading.
+- Engine installation.
+- Conversation history.
+- Generation.
+- Cancellation.
+- Storage.
+- Performance monitoring.
+- Page navigation.
+
+This is manageable for Milestone 1, but the class is already responsible for many independent workflows.
+
+**Severity: Medium**
+
+**Why it matters:** Adding projects, code execution, multiple agents and document processing directly into this class would make it increasingly difficult to maintain.
+
+**Recommended action:** Keep MainWindow as a coordinator, but gradually introduce dedicated controllers for model lifecycle, conversations and background jobs.
+
+I would not recommend a large architectural rewrite at this stage.
+
+### **3.3 Background worker lifecycle**
+
+High severity
+
+This is the most important confirmed architectural defect.
+
+File:
+
+`hearth/ui/main_window.py`, approximately lines 235–251 and 389–398.
+
+The engine installation operation creates a `Task`, which is a `QThread`:
+
+```python
+task = self.install_task = Task(
+    lambda progress: installer.install(backend, progress),
+    self
+)
+```
+
+However, the application's `closeEvent()` does not cancel or wait for `self.install_task`.
+
+It handles:
+
+- The monitoring timer.
+- Model-loading cancellation.
+- Generation cancellation.
+- Server shutdown.
+- Database closure.
+
+It does not handle the installation worker.
+
+The installation operation can involve multiple downloads, each with a network timeout of up to 60 seconds.
+
+**Consequence:** If the user closes Hearth while an engine is downloading, the window can be destroyed while its child QThread is still running.
+
+Qt does not permit safely destroying a running QThread. This can produce a fatal runtime error rather than a normal application shutdown.
+
+There is a related issue with model loading: shutdown waits at most 15 seconds, whereas `list_devices()` can itself wait up to 60 seconds.
+
+**Recommended action:**
+
+- Implement explicit cancellation for engine installation.
+- Track every background task.
+- Ensure all worker threads finish before destroying the application window.
+- Do not close the database while a worker may still need it.
+- Add automated shutdown tests for each background operation.
+
+This should be corrected before acceptance.
+
+### **3.4 Database architecture**
+
+File: `hearth/storage.py`
+
+SQLite is a sensible choice for this stage.
+
+Positive findings:
+
+- Persistent storage.
+- Foreign key enforcement.
+- WAL journal mode.
+- A thread lock around database operations.
+- Separate tables for conversations, messages, models, settings and future jobs.
+- Conversation deletion cascades to messages.
+
+The implementation is straightforward and avoids unnecessary database infrastructure.
+
+One maintainability concern is that `PRAGMA user_version=1` is assigned on every startup without a proper migration framework.
+
+This is not currently a serious defect, but future schema changes will require careful handling.
+
+## **4. GUI and visual assessment**
+
+Source-based assessment only
+
+The interface implementation is substantial enough to evaluate structurally.
+
+However, I could not run the application or generate genuine screenshots in this environment. Consequently, the following is an assessment of the actual widget construction and stylesheet, not a visual certification.
+
+### **4.1 Layout**
+
+File: `hearth/ui/main_window.py`
+
+The application has:
+
+- A fixed-width 260-pixel sidebar.
+- Navigation for Chat, Projects, Development and Settings.
+- A conversation history list.
+- A central stacked-page layout.
+
+The Chat page uses a centered conversation column with a maximum width of 780 pixels.
+
+The input area sits beneath the conversation display.
+
+This is a sensible arrangement and is consistent with the intended desktop interaction experience.
+
+[“Claude Code” for Non-Coders - by Eleanor Berger](https://images.openai.com/static-rsc-4/Z2e7q-b5dJQPEOiQ3fzhBqG5kGX1apUsuWY2WLwBT5bhLkIKRVrWeGcIfaqIZRVlgC5xzzANIiklSUDLF0EHQRlivuXQ-oEbJ41zO1vQqFt-64A-wkmpGhWAaHC3fV1_fjxCYIdaE06ciGb91QGEIsRrcP_CAnsJDDTllpILPlE?purpose=inline)
+
+[everything.intellectronica.net](https://everything.intellectronica.net/p/claude-code-for-non-coders?utm_source=chatgpt.com)
+
+Reference for the requested interaction style, not a screenshot of Hearth.
+
+### **4.2 Typography and appearance**
+
+File: `hearth/ui/theme.py`
+
+The stylesheet uses:
+
+- Dark charcoal backgrounds.
+- Separate sidebar and message surfaces.
+- Muted secondary text.
+- A restrained green accent.
+- Rounded input and message surfaces.
+- Segoe UI typography.
+- Cascadia Code or Consolas for code.
+
+This is a reasonable visual direction.
+
+There is no apparent attempt to reproduce Claude branding or use its assets.
+
+### **4.3 Message presentation**
+
+File: `hearth/ui/widgets.py`
+
+The implementation includes:
+
+- Separate user and assistant message presentation.
+- Markdown rendering.
+- Code blocks.
+- Copy buttons.
+- Thinking/reasoning sections.
+- Error presentation.
+- Generation statistics.
+
+An important positive detail is that external resources are not loaded by the Markdown browser.
+
+Links are restricted to HTTP and HTTPS.
+
+### **4.4 Potential UI concern**
+
+**Severity: Low**
+
+`Prose._fit()` uses fixed widget heights based on document height.
+
+This is a practical approach for messages that grow dynamically, but it needs actual testing at different window sizes, font sizes and content lengths.
+
+Long code blocks are capped at 30 visible lines, with no visible internal scrolling policy explicitly configured in the code.
+
+This could produce inconvenient code navigation or clipping.
+
+### **4.5 Font-size configuration**
+
+Implemented in source
+
+The five adjustable categories are:
+
+- Chat.
+- Message box.
+- Code.
+- Sidebar.
+- Everything else.
+
+The implementation saves values in SQLite and applies the stylesheet through `apply_fonts()`.
+
+This is a real implementation, not a decorative control.
+
+The font settings are applied immediately.
+
+Persistence is also implemented.
+
+**Visual verdict:** The architecture and styling are promising. Actual appearance, clipping and usability remain unverified.
+
+## **5. llama.cpp integration**
+
+### **5.1 Integration approach**
+
+File: `hearth/engine.py`
+
+Hearth uses the official llama.cpp `llama-server` executable as a separate child process.
+
+It communicates through the local HTTP API.
+
+This is a sensible approach for a desktop application.
+
+Advantages include:
+
+- Isolation between the interface and inference engine.
+- Local-only communication.
+- No requirement to embed llama.cpp into Python.
+- Access to the OpenAI-compatible chat completion API.
+- Independent process termination.
+
+### **5.2 Engine downloading**
+
+File: `hearth/installer.py`
+
+The installer retrieves release information from:
+
+```plaintext
+https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=40
+```
+
+It looks for Windows CPU, CUDA and Vulkan assets.
+
+Positive findings:
+
+- Downloads happen only when requested.
+- Downloads run in a background worker.
+- Downloaded data is checked against the advertised file size.
+- SHA-256 is checked when a digest is supplied.
+- ZIP path traversal is checked before extraction.
+- Installation uses a staging directory.
+
+These are good foundations.
+
+### **5.3 Engine verification weakness**
+
+Medium severity
+
+The installer does not require a cryptographic digest.
+
+If GitHub's asset metadata does not contain a SHA-256 digest, the installer accepts the download based on file size alone.
+
+A matching file size does not establish that the downloaded executable is authentic or unmodified.
+
+The installer also does not persist a release manifest containing the release tag, filenames, hashes and installation details.
+
+**Recommended action:** Require a trusted cryptographic verification mechanism and record installed release information.
+
+### **5.4 Engine version management**
+
+The downloader selects a matching release dynamically.
+
+It does not provide:
+
+- A user-visible installed version.
+- A pinned known-good version.
+- A documented rollback mechanism.
+- A compatibility matrix for Hearth and llama.cpp versions.
+
+This is especially important because Hearth depends on specific command-line arguments and API behavior.
+
+A future upstream change could break Hearth without any modification to Hearth itself.
+
+### **5.5 Process management**
+
+Positive findings:
+
+- Uses `subprocess.Popen`.
+- Uses argument lists instead of shell command strings.
+- Binds the engine to `127.0.0.1`.
+- Generates a random API key.
+- Keeps the API key out of command-line arguments.
+- Captures engine output.
+- Attempts Windows Job Object integration.
+- Attempts graceful termination before forced termination.
+
+This is a respectable implementation.
+
+However, actual Windows process behavior remains unverified.
+
+### **5.6 Streaming**
+
+File: `hearth/chat.py`
+
+The application implements server-sent event consumption.
+
+It extracts:
+
+- Generated content.
+- Reasoning content.
+- Completion reasons.
+- Token counts.
+- Generation speed.
+- Prompt processing speed.
+- First-token latency.
+- Total generation time.
+
+The GUI receives updates through a worker and periodically flushes accumulated content using a Qt timer.
+
+This is a legitimate streaming architecture.
+
+### **5.7 Stop button**
+
+The implementation uses a `threading.Event` and socket shutdown.
+
+That is materially better than simply hiding the Stop button or ignoring subsequent output.
+
+However, actual cancellation reliability must still be tested against the real engine.
+
+**llama.cpp verdict:** PARTIAL. The integration is genuinely implemented, but engine compatibility, inference and cancellation have not been executed in this audit.
+
+## **6. Windows 11 compatibility**
+
+This is a particularly important unresolved area.
+
+### **6.1 Positive findings**
+
+The source contains appropriate Windows-specific handling.
+
+Examples:
+
+- `setup.bat`
+- `run.bat`
+- `build_windows.bat`
+- `paths.py`
+- Windows executable naming in `engine.py`.
+- `CREATE_NO_WINDOW`.
+- Windows Job Object integration.
+- `%LOCALAPPDATA%` data storage.
+
+The application does not appear to accidentally execute Linux shell commands as part of its normal Windows startup path.
+
+The Python code generally uses portable APIs.
+
+### **6.2 Python installation issue**
+
+Medium severity
+
+File: `setup.bat`, line 3.
+
+```bat
+py -3 -m venv .venv
+```
+
+The README explicitly requires Python 3.11 or newer.
+
+However, `py -3` selects the registered Python 3 installation without explicitly enforcing that minimum.
+
+The failure message asks the user to install Python 3.11 or newer, but the script does not verify the actual interpreter version.
+
+**Recommended action:** Check the selected interpreter version before creating the environment and stop with a clear error if it is unsupported.
+
+### **6.3 Windows executable shutdown**
+
+The worker lifecycle issue described earlier is particularly relevant here.
+
+Windows process and file locking behavior makes it important that installation and shutdown operations be coordinated properly.
+
+### **6.4 Standalone build**
+
+`build_windows.bat` invokes PyInstaller.
+
+The intended output is:
+
+```plaintext
+dist\Hearth\Hearth.exe
+```
+
+The script includes the application assets.
+
+This is a reasonable starting point.
+
+However, there is no evidence of an actual successful packaged Windows build.
+
+Also, its error handling does not reliably propagate the failure status of every build command to the calling process.
+
+**Windows verdict:** PARTIAL at source level, NOT VERIFIED at runtime.
+
+## **7. CPU and GPU compatibility**
+
+### **7.1 CPU inference**
+
+The CPU argument construction explicitly includes:
+
+```plaintext
+--device none
+--gpu-layers 0
+```
+
+This is important.
+
+It demonstrates that the CPU option is not simply a label in the interface.
+
+The implementation attempts to prevent GPU offloading when CPU mode is selected.
+
+The default backend is also CPU.
+
+**Assessment:** The CPU execution path is implemented. Actual CPU inference is not verified.
+
+### **7.2 CUDA**
+
+The installer specifically searches for CUDA 12 Windows builds.
+
+This reflects an intentional attempt to accommodate the GTX 970's older architecture.
+
+The implementation also checks whether the engine reports available compute devices before attempting GPU loading.
+
+If GPU loading fails, Hearth offers a CPU fallback.
+
+These are useful safeguards.
+
+However, the following remain unverified:
+
+- Whether the downloaded CUDA build supports the GTX 970.
+- Whether the required runtime DLLs are available.
+- Whether the installed NVIDIA driver is compatible.
+- Whether partial offloading works.
+- Whether memory allocation succeeds with the target models.
+
+The README's GTX 970 compatibility statements should therefore be treated as intended configuration, not demonstrated results.
+
+### **7.3 Vulkan**
+
+The Vulkan backend is also implemented as an engine-download and launch option.
+
+The implementation passes GPU layer counts to llama.cpp.
+
+However, it does not offer explicit GPU device selection.
+
+It relies on the engine's default device behavior.
+
+This may be adequate for a single-GPU machine, but it is not equivalent to verified device-selection functionality.
+
+### **7.4 Target hardware assessment**
+
+**Target PC**
+
+| Component       | Hardware           |
+| --------------- | ------------------ |
+| CPU             | Intel Core i7-8700 |
+| Physical cores  | 6                  |
+| Logical threads | 12                 |
+| RAM             | 24 GB DDR4         |
+| GPU             | NVIDIA GTX 970     |
+| VRAM            | 4 GB               |
+| OS              | Windows 11         |
+
+Not hardware tested
+
+The code contains CPU and GPU execution paths, but no evidence establishes actual inference performance or compatibility on this machine.
+
+**GPU verdict:** NOT VERIFIED.
+
+I would not approve any claim that CUDA or Vulkan has been successfully validated on the target PC based on this source archive.
+
+## **8. Logging and privacy**
+
+One of the stronger implementations
+
+File: `hearth/logs.py`
+
+The logging architecture is centralized.
+
+It uses:
+
+- Python's standard logging infrastructure.
+- A queue-based handler.
+- A background queue listener.
+- Rotating file logging.
+- A 2 MB maximum file size.
+- Five backup files.
+- Exception tracebacks.
+- Secret redaction.
+- Thread exception handling.
+
+The logs are stored in the user's application data directory rather than the source directory.
+
+The default Windows location is:
+
+```plaintext
+%LOCALAPPDATA%\Hearth\logs
+```
+
+### **8.1 Privacy assessment**
+
+The source does not deliberately log:
+
+- Conversation prompts.
+- Assistant responses.
+- Attachment contents.
+
+It also avoids logging most raw llama.cpp output, only recording lines matching selected diagnostic patterns.
+
+The redaction function handles several common secret formats.
+
+However, regular-expression redaction is not a complete guarantee against accidental disclosure of arbitrary sensitive data.
+
+### **8.2 Open Logs Folder**
+
+File: `hearth/ui/settings_page.py`
+
+The button calls:
+
+```python
+open_folder(logs.log_dir())
+```
+
+This uses Qt's desktop services to open the directory.
+
+The functionality is genuinely connected.
+
+Actual Windows Explorer behavior has not been tested.
+
+### **8.3 Minor concern**
+
+The application replaces the handlers on the `hearth` logger during initialization.
+
+This avoids duplicate handlers in the normal startup sequence, but it is not designed as a general-purpose logging configuration system for multiple independently initialized components.
+
+That is acceptable for this application at its current size.
+
+**Logging verdict:** PASS at source-inspection level, with runtime verification still outstanding.
+
+## **9. Performance monitoring**
+
+File: `hearth/monitor.py`
+
+The application implements actual system monitoring rather than displaying invented numbers.
+
+| Measurement           | Implementation               |
+| --------------------- | ---------------------------- |
+| CPU utilization       | psutil                       |
+| RAM used              | psutil                       |
+| Total RAM             | psutil                       |
+| GPU utilization       | NVIDIA SMI                   |
+| VRAM used             | NVIDIA SMI                   |
+| Total VRAM            | NVIDIA SMI                   |
+| Generated tokens      | llama.cpp timing information |
+| Tokens/second         | llama.cpp timing information |
+| First-token latency   | Hearth measurement           |
+| Total generation time | Hearth measurement           |
+| Model loading time    | Hearth measurement           |
+
+The hardware monitor updates every two seconds.
+
+The NVIDIA monitoring implementation uses `nvidia-smi`, which is appropriate for the target NVIDIA GPU.
+
+One limitation is that GPU monitoring is not generalized to AMD or Intel GPUs. This is not a Milestone 1 blocker given the specified hardware.
+
+**Assessment: PARTIAL to PASS.** The measurement mechanisms exist, but their actual accuracy and behavior on the target PC have not been established.
+
+## **10. Master prompt compliance table**
+
+The following table assesses the requested Milestone 1 requirements.
+
+PASS means the implementation is sufficiently visible in the source. It does not imply successful Windows hardware execution.
+
+| Requirement                     | Result       | Evidence                                             |
+| ------------------------------- | ------------ | ---------------------------------------------------- |
+| Python 3 primary language       | PASS         | Python source throughout                             |
+| PySide6 interface               | PASS         | `hearth/ui/`                                         |
+| llama.cpp integration           | PARTIAL      | `engine.py`, `chat.py`                               |
+| GGUF support                    | PASS         | `gguf_info.py`                                       |
+| Windows 11 target               | PARTIAL      | Windows scripts and paths                            |
+| CPU as default                  | PASS         | Default backend is CPU                               |
+| Reliable CPU inference          | NOT VERIFIED | No actual inference                                  |
+| Optional CUDA                   | PARTIAL      | Engine selection and launch                          |
+| Optional Vulkan                 | PARTIAL      | Engine selection and launch                          |
+| GTX 970 compatibility           | NOT VERIFIED | No hardware testing                                  |
+| Streaming responses             | PARTIAL      | SSE implementation                                   |
+| Functional Stop button          | PARTIAL      | Socket cancellation implementation                   |
+| Conversation history            | PASS         | SQLite implementation                                |
+| Persistent conversation storage | PASS         | `storage.py`                                         |
+| Model loading                   | PARTIAL      | Subprocess implementation                            |
+| Model unloading                 | PARTIAL      | Process termination implementation                   |
+| Model selection                 | PASS         | Model list and persistence                           |
+| Per-model inference settings    | PASS         | SQLite configuration                                 |
+| Performance measurements        | PARTIAL      | Measurement implementation                           |
+| Attachment foundation           | PASS         | Text and code handling                               |
+| Centralized logging             | PASS         | `logs.py`                                            |
+| Rotating logs                   | PASS         | RotatingFileHandler                                  |
+| Privacy-conscious logging       | PASS         | No deliberate conversation logging                   |
+| Adjustable font sizes           | PASS         | Five categories, immediate application               |
+| Dark charcoal interface         | PASS         | `theme.py`                                           |
+| Claude-inspired interaction     | PARTIAL      | Structural resemblance; visual execution unavailable |
+| Reproducible installation       | PARTIAL      | No locked dependencies                               |
+| Clean Windows installation      | NOT VERIFIED | No Windows execution                                 |
+
+### **Features scheduled for later milestones**
+
+These should not be treated as failures of Milestone 1:
+
+| Feature                             | Assessment     |
+| ----------------------------------- | -------------- |
+| Full Team Mode                      | NOT APPLICABLE |
+| Web research                        | NOT APPLICABLE |
+| Advanced document analysis          | NOT APPLICABLE |
+| PDF and Office processing           | NOT APPLICABLE |
+| Integrated live preview             | NOT APPLICABLE |
+| Full pause/resume                   | NOT APPLICABLE |
+| Project management                  | NOT APPLICABLE |
+| AI-driven code execution and repair | NOT APPLICABLE |
+
+The source includes placeholder Projects and Development pages. Their existence does not imply those later features have already been implemented.
+
+## **11. Critical bugs and risks**
+
+There are no confirmed findings that justify declaring the entire application fundamentally unsafe. However, the following issues require attention.
+
+### **Finding 1 — Background installation can outlive the application window**
+
+High
+
+**File:** `hearth/ui/main_window.py`
+
+**Location:** `download_engine()` and `closeEvent()`.
+
+**Problem**
+
+Engine downloads run inside a QThread owned by the main window.
+
+The shutdown routine does not wait for or cancel the installation thread.
+
+**Consequence**
+
+Closing the application during an installation can cause a Qt thread-destruction failure.
+
+**Recommended action**
+
+Implement coordinated cancellation and shutdown for every background task.
+
+### **Finding 2 — Model-loading shutdown is not fully synchronized**
+
+High
+
+**File:** `hearth/ui/main_window.py`
+
+**Location:** `closeEvent()`, around line 389.
+
+**Problem**
+
+The application waits a maximum of 15 seconds for model loading.
+
+However, `engine.list_devices()` allows a subprocess call to run for up to 60 seconds.
+
+The cancellation event is not checked until after this operation.
+
+**Consequence**
+
+The main window can proceed with shutdown while the loading worker is still executing.
+
+This can cause the same class of QThread lifecycle problem and potentially leave process-management state inconsistent.
+
+**Recommended action**
+
+Make long-running engine operations cancellable and ensure shutdown cannot destroy an active worker.
+
+### **Finding 3 — Engine authenticity is not guaranteed in all download cases**
+
+Medium
+
+**File:** `hearth/installer.py`
+
+**Location:** `install()`, checksum verification section.
+
+**Problem**
+
+The installer verifies SHA-256 only when a digest is supplied by GitHub.
+
+If the digest is absent, matching file size is sufficient for acceptance.
+
+**Consequence**
+
+The application cannot establish cryptographic authenticity of every downloaded engine asset.
+
+**Recommended action**
+
+Require independently verifiable checksums and retain installation metadata.
+
+### **Finding 4 — Installation is not reproducible**
+
+Medium
+
+**Files:**
+
+- `requirements.txt`
+- `hearth/installer.py`
+- `setup.bat`
+
+**Problem**
+
+Dependency versions and llama.cpp release selection are not fully pinned.
+
+**Consequence**
+
+Future installations may differ from the environment used during development.
+
+**Recommended action**
+
+Introduce controlled dependency and engine version management.
+
+### **Finding 5 — Python version is not enforced**
+
+Medium
+
+**File:** `setup.bat`
+
+The documented Python 3.11 minimum is not checked before environment creation.
+
+**Recommended action:** Validate the interpreter version and provide an explicit failure message.
+
+### **Finding 6 — Engine replacement can fail when the existing engine is running**
+
+Medium
+
+**File:** `hearth/installer.py`
+
+**Location:** `install()`, final installation replacement.
+
+**Problem**
+
+The installer attempts to remove the existing engine directory before renaming the staging directory into place.
+
+There is no coordination with the currently running engine process.
+
+On Windows, executable file locking can prevent deletion of files belonging to the running engine.
+
+The removal operation ignores errors, but the subsequent rename may still fail because the destination directory remains.
+
+**Consequence**
+
+An engine update attempted while the engine is running may fail.
+
+**Recommended action**
+
+Prevent replacement of an active engine and use an installation strategy that preserves the existing working version until the replacement is ready.
+
+### **Finding 7 — No engine compatibility manifest**
+
+Low
+
+**Files:** `engine.py`, `installer.py`
+
+There is no persistent record of the installed engine's version, asset hashes and compatibility information.
+
+This makes troubleshooting and reproducing engine failures harder.
+
+**Recommended action:** Store engine installation metadata.
+
+## **12. Important improvements**
+
+These are improvements rather than necessarily acceptance-blocking defects.
+
+| Priority | Improvement                                    | Reason                               |
+| -------- | ---------------------------------------------- | ------------------------------------ |
+| High     | Centralize background task lifecycle           | Prevent shutdown failures            |
+| High     | Add genuine Windows integration tests          | Establish platform reliability       |
+| High     | Verify actual CPU inference                    | Confirm minimum viable functionality |
+| High     | Validate GTX 970 GPU execution                 | Establish advertised GPU support     |
+| Medium   | Pin or record engine releases                  | Reproducibility                      |
+| Medium   | Add engine rollback                            | Safer updates                        |
+| Medium   | Add database migration handling                | Future maintainability               |
+| Medium   | Introduce dedicated model lifecycle controller | Reduce MainWindow responsibilities   |
+| Medium   | Add attachment count and aggregate size limits | Control memory and prompt growth     |
+| Low      | Improve code-block navigation                  | Better usability                     |
+| Low      | Improve build-script exit handling             | Better diagnostics                   |
+
+### **Architectural extensibility**
+
+I specifically examined whether Hearth's existing structure creates unnecessary obstacles for later milestones.
+
+My assessment is generally positive.
+
+The existing separation provides reasonable extension points:
+
+- Projects can become an independent application subsystem.
+- Code execution can be separated from inference.
+- Attachments can be expanded without redesigning conversation storage.
+- Multiple AI workers can be introduced behind a job-management layer.
+- Pause/resume can use the existing reserved jobs table.
+- More sophisticated model configuration can build on the existing persistence layer.
+
+The most important architectural recommendation is to avoid turning `MainWindow` into the permanent home of all these capabilities.
+
+## **13. Missing features**
+
+These are the important omissions or incomplete implementations in the current source.
+
+| Feature                                     | Current state |
+| ------------------------------------------- | ------------- |
+| Engine version display                      | Missing       |
+| Engine rollback                             | Missing       |
+| Guaranteed engine checksum                  | Incomplete    |
+| GPU device selection                        | Missing       |
+| Automatic GPU compatibility validation      | Incomplete    |
+| Model compatibility warnings                | Partial       |
+| Database migration system                   | Missing       |
+| Background installation cancellation        | Missing       |
+| Aggregate attachment limits                 | Missing       |
+| Formal release manifest                     | Missing       |
+| Reproducible dependency lock                | Missing       |
+| Actual Windows integration evidence         | Missing       |
+| Actual target-hardware performance evidence | Missing       |
+
+The absence of PDF, Office, image processing, OCR, projects, team functionality and full pause/resume should not prevent Milestone 1 acceptance.
+
+They belong to the later roadmap.
+
+## **14. Tests actually performed and their results**
+
+This section is particularly important because I do not want to confuse source inspection with successful application testing.
+
+### **14.1 ZIP inspection**
+
+PASS
+
+Performed:
+
+- Opened the supplied ZIP.
+- Read all archive entries.
+- Examined directory structure.
+- Checked ZIP integrity.
+- Calculated archive SHA-256.
+- Examined file types and sizes.
+
+Result: Successful.
+
+### **14.2 Python syntax compilation**
+
+PASS
+
+Executed Python's `compileall` against the extracted project.
+
+Result:
+
+```plaintext
+compileall: True
+```
+
+This establishes that the Python files passed compilation under the available Python 3.13.5 interpreter.
+
+It does not establish that application imports or runtime operations work.
+
+### **14.3 Automated pytest suite**
+
+BLOCKED
+
+I attempted:
+
+```bash
+python -m pytest -q tests
+```
+
+The test suite failed during collection.
+
+Actual error:
+
+```plaintext
+ModuleNotFoundError: No module named 'PySide6'
+```
+
+PySide6 was not installed in the audit environment.
+
+Therefore:
+
+- Zero automated tests were successfully completed.
+- The nine test functions in the source were inspected.
+- Their assertions were not independently validated through execution.
+
+This is an environment limitation, not proof of a defect in Hearth.
+
+### **14.4 Application execution**
+
+NOT PERFORMED
+
+The actual graphical application was not launched.
+
+No screenshots of the running Hearth application were produced.
+
+### **14.5 llama.cpp inference**
+
+NOT PERFORMED
+
+No llama-server executable or usable model was supplied in the ZIP.
+
+No actual inference was performed.
+
+### **14.6 Windows 11**
+
+NOT PERFORMED
+
+The audit environment was Linux.
+
+No Windows 11 installation, process-management or UI test was performed.
+
+### **14.7 Target hardware**
+
+NOT PERFORMED
+
+No testing was performed on the i7-8700 / GTX 970 machine.
+
+### **Complete verification matrix**
+
+| Verification category     | Result        |
+| ------------------------- | ------------- |
+| Source inspection         | Completed     |
+| ZIP integrity             | PASS          |
+| Static Python compilation | PASS          |
+| Automated tests           | Blocked       |
+| GUI execution             | Not performed |
+| llama.cpp execution       | Not performed |
+| Real GGUF inference       | Not performed |
+| Windows 11 testing        | Not performed |
+| CPU hardware testing      | Not performed |
+| CUDA hardware testing     | Not performed |
+| Vulkan hardware testing   | Not performed |
+| Target PC testing         | Not performed |
+
+The distinction between these categories must remain explicit in any release acceptance decision.
+
+## **15. Questions requiring clarification**
+
+These questions concern decisions or information that cannot be established from the supplied source.
+
+1\. **Engine release policy:** Is Hearth supposed to use the newest llama.cpp release automatically, or should it use a tested, known-good version?
+
+2\. **GPU expectations:** Is successful GTX 970 CUDA operation a Milestone 1 acceptance requirement, or is CPU inference sufficient for initial acceptance with GPU support considered experimental?
+
+3\. **Model recommendations:** Is the suggested 3B–9B model range intended as a tested recommendation, or simply an initial estimate based on available RAM?
+
+4\. **Installation policy:** Should Hearth automatically update installed engines, or should the user explicitly control engine versions?
+
+5\. **Testing environment:** Can the developer provide a Windows 11 test report from the actual target computer, including CPU inference and GPU results?
+
+6\. **Implementation report:** Can the developer provide the separate Milestone 1 implementation report so that its claims can be checked against this independent inspection?
+
+## **16. Overall verdict**
+
+Conditional — not yet accepted
+
+# **Promising foundation, insufficient operational verification**
+
+Hearth has a real application architecture and a substantial amount of genuine implementation.
+
+The source package is clean, exceptionally small and reasonably organized.
+
+However, important lifecycle defects and the absence of actual Windows and inference testing prevent me from recommending unconditional Milestone 1 acceptance.
+
+**My recommendation:** Retain the current architecture, correct the background-worker lifecycle, establish reproducible engine installation, and perform real Windows testing before accepting the milestone.
+
+### **Prioritized corrections before acceptance**
+
+I would approach the remaining work in this order.
+
+1. **Correct background task shutdown.**
+
+   Ensure installation, loading and generation workers cannot outlive the application window or access closed resources.
+
+   Acceptance priority: Critical
+2. **Validate the complete CPU inference path on Windows 11.**
+
+   Install Hearth on a clean system, download the CPU engine, load a real GGUF model and complete multiple conversations.
+
+   Acceptance priority: Critical
+3. **Test Stop and recovery behaviour.**
+
+   Verify that generation stops promptly, the interface remains responsive, and subsequent conversations work correctly.
+
+   Acceptance priority: Critical
+4. **Establish engine installation integrity and version management.**
+
+   Add reliable cryptographic verification, release tracking and safer replacement of existing installations.
+
+   High priority
+5. **Verify GTX 970 compatibility.**
+
+   Test CUDA and Vulkan separately, record actual offloaded layers, and measure memory usage and generation performance.
+
+   High priority
+6. **Correct Python version enforcement and build-script error handling.**
+
+   Make clean installation failures explicit and understandable.
+
+   Medium priority
+7. **Establish a reproducible release package.**
+
+   Record dependencies, engine version, release digest and source identification.
+
+   Medium priority
+8. **Complete visual and usability verification.**
+
+   Examine actual screenshots, font resizing, long conversations, code blocks, small windows and settings presentation.
+
+   Final verification
+
+### **Final independent assessment**
+
+I want to emphasize something positive: I do not see a reason to discard this architecture or restart Hearth.
+
+The application has a sensible technical foundation. Its separation of GUI, inference, storage, attachments and logging is appropriate for the product direction.
+
+The implementation is also more substantial than the ZIP's tiny size might initially suggest.
+
+However, there is a difference between having an implementation and having a dependable desktop application.
+
+At present, the source demonstrates that the developer has implemented the major components. It does not demonstrate that the complete application works reliably on the target Windows machine.
+
+**My final recommendation is to classify Milestone 1 as substantially implemented but not yet independently verified or ready for unconditional acceptance.**
+
+The immediate focus should be reliability, Windows execution and real inference—not adding more architecture or prematurely implementing later milestones.
+
+No source files were modified during this audit.
