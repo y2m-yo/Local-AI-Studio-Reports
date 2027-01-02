@@ -1,0 +1,92 @@
+# **Hearth 0.1.1 — Independent Technical Audit**
+
+
+
+ZIP integrity verified
+
+Windows execution pending
+
+
+
+The submitted source archive has been successfully opened and inspected.
+
+## **Initial verification**
+
+| Item                  | Result                                                             |
+| --------------------- | ------------------------------------------------------------------ |
+| Archive               | `Hearth-source.zip`                                                |
+| Actual size           | 61,357 bytes                                                       |
+| SHA-256               | `d859cd1327e8b266c56024984d79907c4498a5df23257db841a2061b262a1974` |
+| ZIP integrity         | PASS                                                               |
+| Files                 | 44                                                                 |
+| Uncompressed contents | 151,584 bytes                                                      |
+| Project root          | `Hearth/`                                                          |
+| Version declaration   | 0.1.1                                                              |
+| Python source         | Present                                                            |
+| PySide6 GUI           | Present                                                            |
+| Installation scripts  | Present                                                            |
+| Repair scripts        | Present                                                            |
+| Automated tests       | Present                                                            |
+
+The archive is unusually small, but its contents are consistent with a source-only delivery. It contains no bundled virtual environment, downloaded engine, GGUF models or unnecessary binary distribution.
+
+**Important testing limitation:** The first automated test attempt failed during collection because PySide6 is not installed in the available audit environment. This is an environment dependency failure, not evidence that Hearth's tests themselves fail.
+
+I will distinguish source-level conclusions from actual execution results throughout the audit.
+
+## **Audit results**
+
+**Final verdict**
+
+ACCEPT WITH CONDITIONS
+
+# **17 passed**
+
+Automated installer/runtime tests
+
+Python compilation
+
+PASS
+
+ZIP integrity
+
+PASS
+
+Windows 11 execution
+
+NOT VERIFIED
+
+Useful CPU inference
+
+NOT VERIFIED
+
+### **Principal findings**
+
+I identified four issues deserving particular attention:
+
+1. **Environment repair:** Failed virtual-environment recreation does not restore the previous environment automatically.
+2. **Shutdown:** The 25-second forced exit can abandon worker operations and potentially leave an untracked subprocess.
+3. **Engine integrity:** Installed-file verification compares file sizes, not cryptographic hashes.
+4. **Download verification:** Engine installation can proceed without a published SHA-256 digest, although it correctly reports that verification was not performed.
+
+I found no confirmed critical defect requiring rejection of the entire milestone.
+
+## **Audit report**
+
+**2.txt**
+
+Complete independent audit · approximately 44 KB
+
+Created
+
+Download the complete audit report — 2.txt
+
+## **Repository publication**
+
+I have prepared the report locally, but have not committed it to `y2m-yo/Local-AI-Studio-Reports`.
+
+GitHub needs to be connected before I can publish the file. The GitHub connection option has been surfaced for you.
+
+**My recommendation:** Keep Milestone 1 at ACCEPT WITH CONDITIONS. Do not spend another development cycle on GPU support. Prioritize the Windows 11 installation, offline relaunch, shutdown validation and meaningful CPU inference tests.
+
+Those results will tell us whether Hearth is ready to move forward or needs another targeted correction round.
